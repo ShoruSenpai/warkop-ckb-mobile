@@ -19,6 +19,18 @@
 
 - Home, Presensi, Profile, serta alur presensi bertahap.
 
+  ### Stage 5.1 — Authentication & Session
+
+- Selesai
+
+  ### Stage 5.2 — Employee Workspace
+
+- Selesai
+
+  ### Stage 5.3 — Offline Handling & Finalization
+
+- Berikutnya
+
 ## Tahap 6 — Cashier Workspace
 
 - Standby, input PIN karyawan, dashboard POS, dan navigasi kasir.

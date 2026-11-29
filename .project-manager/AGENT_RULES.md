@@ -6,9 +6,24 @@
 - Jangan membuat fitur Employee, Cashier/POS, autentikasi, atau API pada Tahap 1.
 - Riverpod menjadi state management tunggal. Hindari provider global yang mencampur fitur.
 - Route dan nav metadata harus berasal dari registry per workspace. Tidak ada daftar nav hardcoded di renderer.
-- Klasifikasi responsive berdasarkan shortestSide dan breakpoint 600 dp.
+- Klasifikasi layout responsive berdasarkan available window width: compact `<600 dp`, medium `600–839 dp`, expanded `≥840 dp`. Eligibility orientasi terpisah dari window class dan memakai smallest physical display side; jangan memakai model perangkat atau lebar split-screen untuk policy orientasi.
 - Jangan memasang dependency tahap depan sampai digunakan.
 - Sebelum integrasi API, audit Laravel secara read-only, kirim API readiness report, lalu menunggu persetujuan developer.
 - Simpan status akurat: rencana tidak sama dengan implementasi; implementasi tidak sama dengan pengujian lulus.
+- Untuk Tahap 2, kerjakan hanya step yang sedang disetujui developer; jalankan pengujian dan perbarui `PROJECT_STATUS.md` sebelum berhenti pada checkpoint.
+- STEP 4 local database memakai schema versi 1; perubahan tabel wajib menambah versi dan migrasi non-destructive, serta menjaga query outbox/history/attachment tetap scoped ke `owner_user_id`.
+- Jangan menambah retry/sync atau cleanup lokal sebelum checkpoint terkait disetujui; idempotency Flutter tidak membuktikan idempotency Laravel.
+- API client memakai hanya base URL `API_BASE_URL`; gunakan path relatif, jangan log URL/header/body/token, dan jangan menambah retry request POST/transaksi/presensi tanpa kontrak idempotency backend.
+- Runtime environment hanya dibaca melalui `AppConfig` dari root `.env`; jangan gunakan `dotenv` langsung di fitur atau menambah `--dart-define` untuk konfigurasi yang sudah dimigrasikan. `.env` bersifat publik dan tidak boleh berisi credential.
+- Sebelum membagikan APK release, pastikan root `.env` berisi environment production dan URL HTTPS yang benar; jangan mendistribusikan release APK yang dibangun dengan URL development.
+- Android cleartext HTTP hanya boleh diaktifkan pada manifest debug; jangan menambahkan opt-in ke main/release manifest tanpa checkpoint developer.
+- `connectivity_plus` adalah indikator network interface saja; request Dio adalah sumber hasil komunikasi aktual. Jangan menambah health-check polling berulang sebelum pengiriman.
+- Integrasi API memakai kontrak Laravel yang sudah diaudit dan disetujui. Persetujuan integrasi tidak melewati urutan checkpoint infrastruktur.
+- Tahap 3 memakai `SessionManager` tunggal; jangan menganggap keberadaan access token membuktikan sesi valid. Role hanya berasal dari users/API, dan Route Guard Flutter tidak menggantikan authorization Laravel.
+- Role-to-workspace mapping harus melalui `RoleResolver`; cashier hanya menuju Standby sampai aktivasi shift server selesai pada tahap Cashier.
 - Jalankan format, analyze, test, dan build yang relevan; laporkan perintah dan hasil aktual, termasuk yang terblokir environment.
 - Jika menemukan isu di luar scope, dokumentasikan; jangan memperbaikinya diam-diam.
+- Tahap 4 memakai `font_awesome_flutter` untuk ikon UI. Simpan tipe ikon sebagai `FaIconData` dan render dengan `FaIcon`, bukan `Icon`; gunakan hanya free icon yang tersedia dan jangan gunakan dynamic string mapping atau Font Awesome Pro asset.
+- `fl_chart` saat ini hanya untuk development preview dengan sample data yang tampak jelas sebagai DEMO; jangan menghubungkan sample chart ke API atau memperlakukannya sebagai data produksi.
+- Responsive preview `/employee/responsive-preview` hanya route debug, tersembunyi dari navigation, tetap dijaga authentication/role, dan tidak boleh melakukan API request. Jangan memasukkannya ke release routing.
+- Fondasi responsive Tahap 4 selesai; jangan menambah fitur Employee atau POS dalam preview. Uji TECNO LJ7 compact portrait tersedia; foldable hanya disimulasikan dan hinge-safe multi-pane harus dievaluasi saat workspace multi-pane dikembangkan.

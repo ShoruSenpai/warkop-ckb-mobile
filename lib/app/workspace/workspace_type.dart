@@ -1,0 +1,1 @@
+enum WorkspaceType { employeeStyle, cashier }

@@ -26,3 +26,11 @@ Preview sementara berada di `features/foundation_preview` dan memiliki toggle te
 Tombol dialog berfungsi. Route Employee lain hanya placeholder untuk memeriksa shell dan nav; tidak menampilkan status atau data Employee produksi.
 
 Design Read untuk preview: **ENERGY 2 / RHYTHM 2 / MOTION 1**. Energi datang dari bidang cobalt yang diambil dari referensi; variasi ritme berasal dari panel pengenalan dan dua permukaan kerja dengan hirarki berbeda; motion dibatasi pada feedback interaksi bawaan agar preview operasional tetap tenang. Motif identitas yang dipertahankan adalah bidang cobalt dengan sudut panel yang lebar.
+
+## STEP 2 — Ikon dan chart preview
+
+Navigation Registry dan komponen action/status memakai `font_awesome_flutter` dengan tipe `FaIconData` serta widget `FaIcon`. Font Awesome Pro dan dynamic icon lookup tidak digunakan. Foundation Preview memuat satu `fl_chart` line chart statis berlabel DEMO; tidak ada dashboard atau chart bisnis pada tahap ini. Rincian versi ada di `UI_LIBRARY_CATALOG.md`.
+
+## Tahap 4 — Responsive preview
+
+Responsive preview debug menggunakan kembali token dan komponen global, menampilkan ikon Font Awesome, input/button/dialog, serta chart `fl_chart` DEMO pada layout adaptif. Screenshot `reference/` hanya menjadi acuan warna/style, bukan spesifikasi struktur layout atau alur. Preview tidak menyajikan data produksi atau memanggil API.
