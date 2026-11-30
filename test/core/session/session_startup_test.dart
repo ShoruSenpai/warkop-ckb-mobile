@@ -57,7 +57,7 @@ void main() {
       SessionStatus.authenticated,
     );
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Halo, selamat datang'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
   });
@@ -93,7 +93,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Halo, selamat datang'), findsOneWidget);
       expect(find.text('Offline'), findsOneWidget);
       expect(
         find.text('Validitas token server belum dapat diverifikasi'),

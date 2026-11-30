@@ -68,7 +68,7 @@ class _EmployeeStyleShellState extends State<EmployeeStyleShell> {
       controller.animateToPage(
         index,
         duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+        curve: Curves.easeInOutCubic,
       );
     });
   }
@@ -84,7 +84,7 @@ class _EmployeeStyleShellState extends State<EmployeeStyleShell> {
         controller.animateToPage(
           index,
           duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeInOutCubic,
         );
       }
     }
@@ -112,63 +112,101 @@ class _EmployeeStyleShellState extends State<EmployeeStyleShell> {
       AdaptiveNavigationType.bottomBar => NavigationRendererMode.bottomBar,
       AdaptiveNavigationType.navigationRail => NavigationRendererMode.rail,
     };
-    final workspaceContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final workspaceContent = Stack(
+      fit: StackFit.expand,
       children: [
+        if (widget.primaryRoutes.isEmpty)
+          widget.child
+        else
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(
+                offstage: !isPrimaryLocation,
+                child: PageView(
+                  key: const ValueKey('employee-primary-page-view'),
+                  controller: _pageController!,
+                  onPageChanged: (index) {
+                    if (index >= widget.primaryRoutes.length) return;
+                    setState(() => _selectedIndex = index);
+                    final route = widget.primaryRoutes[index];
+                    if (location != route.location) {
+                      context.go(route.location);
+                    }
+                  },
+                  children: [
+                    for (final route in widget.primaryRoutes)
+                      _KeepAlivePage(child: route.pageBuilder(context)),
+                  ],
+                ),
+              ),
+              if (!isPrimaryLocation) widget.child,
+            ],
+          ),
         if (widget.isOffline)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            right: 12,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 260),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.12),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Chip(
-                    avatar: FaIcon(FontAwesomeIcons.cloudArrowDown, size: 18),
-                    label: Text('Offline'),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FaIcon(
+                        FontAwesomeIcons.cloudArrowDown,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Offline',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     'Validitas token server belum dapat diverifikasi',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    textAlign: TextAlign.right,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(fontSize: 11),
                   ),
                 ],
               ),
             ),
           ),
-        Expanded(
-          child: widget.primaryRoutes.isEmpty
-              ? widget.child
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Offstage(
-                      offstage: !isPrimaryLocation,
-                      child: PageView(
-                        key: const ValueKey('employee-primary-page-view'),
-                        controller: _pageController!,
-                        onPageChanged: (index) {
-                          if (index >= widget.primaryRoutes.length) return;
-                          setState(() => _selectedIndex = index);
-                          final route = widget.primaryRoutes[index];
-                          if (location != route.location) {
-                            context.go(route.location);
-                          }
-                        },
-                        children: [
-                          for (final route in widget.primaryRoutes)
-                            _KeepAlivePage(child: route.pageBuilder(context)),
-                        ],
-                      ),
-                    ),
-                    if (!isPrimaryLocation) widget.child,
-                  ],
-                ),
-        ),
       ],
     );
 
     return Scaffold(
       body: SafeArea(
+        top: false,
         child: Row(
           children: [
             if (mode == NavigationRendererMode.rail && items.isNotEmpty)
@@ -246,29 +284,36 @@ class CashierShell extends StatelessWidget {
   final CashierShellMode mode;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Text(
-              'Kasir',
-              style: Theme.of(context).textTheme.titleMedium,
+  Widget build(BuildContext context) {
+    if (mode == CashierShellMode.standby) {
+      return Scaffold(
+        body: SafeArea(
+          top: false,
+          child: child,
+        ),
+      );
+    }
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Text(
+                'Kasir',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: switch (mode) {
-              CashierShellMode.standby => child,
-              CashierShellMode.orderEntry => CashierOrderEntryLayout(
+            const Divider(height: 1),
+            Expanded(
+              child: CashierOrderEntryLayout(
                 menuContent: child,
               ),
-            },
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

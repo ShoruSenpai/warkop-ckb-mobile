@@ -14,6 +14,7 @@ class ApiClient {
     HttpClientAdapter? adapter,
     ApiLogSink? logSink,
     UnauthorizedResponseHandler? onUnauthorized,
+    ServerTimeCallback? onServerTime,
   }) : apiConfig = ApiConfig.fromAppConfig(config),
        _errorHandler = errorHandler {
     dio = Dio(
@@ -34,6 +35,7 @@ class ApiClient {
         errorHandler: errorHandler,
         onUnauthorized: onUnauthorized,
         logSink: logSink,
+        onServerTime: onServerTime,
       ),
     );
   }

@@ -136,4 +136,95 @@ void main() {
       expect(result.cachedAt, refreshedAt);
     },
   );
+
+  test('concurrent requests for the same key share one in-flight Future',
+      () async {
+    var fetchCallCount = 0;
+    final key = 'GET:/employee/profile';
+    Future<Object?> fetchFn() async {
+      fetchCallCount++;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      return <String, Object?>{'name': 'Employee A'};
+    }
+
+    // Fire two concurrent requests.
+    final futures = await Future.wait([
+      cache.get(ownerUserId: 'user-a', requestKey: key, fetch: fetchFn),
+      cache.get(ownerUserId: 'user-a', requestKey: key, fetch: fetchFn),
+    ]);
+
+    // The network was only hit once.
+    expect(fetchCallCount, 1);
+    // Both callers received the same result.
+    expect(futures[0].payload, futures[1].payload);
+    expect(futures[0].source, CachedGetSource.network);
+  });
+
+  test('concurrent requests for different keys do NOT share in-flight Futures',
+      () async {
+    var fetchCallCount = 0;
+    Future<Object?> fetchFn() async {
+      fetchCallCount++;
+      return <String, Object?>{'value': fetchCallCount};
+    }
+
+    await Future.wait([
+      cache.get(
+        ownerUserId: 'user-a',
+        requestKey: 'GET:/employee/profile',
+        fetch: fetchFn,
+      ),
+      cache.get(
+        ownerUserId: 'user-a',
+        requestKey: 'GET:/employee/schedules',
+        fetch: fetchFn,
+      ),
+    ]);
+
+    expect(fetchCallCount, 2);
+  });
+
+  test(
+    'server errors (non-network) are NOT cached and propagate to caller',
+    () async {
+      // First, seed a valid cache entry.
+      await cache.get(
+        ownerUserId: 'user-a',
+        requestKey: 'GET:/employee/profile',
+        fetch: () async => <String, Object?>{'name': 'Employee A'},
+      );
+
+      // Server returns 500 — this should NOT fall back to cache.
+      await expectLater(
+        cache.get(
+          ownerUserId: 'user-a',
+          requestKey: 'GET:/employee/profile',
+          fetch: () async => throw const ServerException(),
+        ),
+        throwsA(isA<ServerException>()),
+      );
+    },
+  );
+
+  test('invalid ownerUserId throws ArgumentError', () {
+    expect(
+      () => cache.get(
+        ownerUserId: '   ',
+        requestKey: 'GET:/employee/profile',
+        fetch: () async => null,
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+  });
+
+  test('invalid requestKey (not starting with GET:) throws ArgumentError', () {
+    expect(
+      () => cache.get(
+        ownerUserId: 'user-a',
+        requestKey: 'POST:/employee/profile',
+        fetch: () async => null,
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+  });
 }

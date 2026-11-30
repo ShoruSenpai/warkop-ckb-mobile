@@ -56,19 +56,19 @@ class EmployeeScheduleDetailPage extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
-          child: switch (schedule) {
-            AsyncData(:final value) => _ScheduleDetails(result: value),
-            AsyncError(:final error) => AppErrorView(
-              message: _safeMessage(error),
-              onRetry: () => ref.invalidate(
-                employeeScheduleDetailReadProvider((
-                  ownerId: ownerId,
-                  scheduleId: scheduleId,
-                )),
-              ),
-            ),
-            _ => const AppLoading(label: 'Memuat detail jadwal'),
-          },
+          child: schedule.hasError && !schedule.isLoading
+              ? AppErrorView(
+                  message: _safeMessage(schedule.error ?? Exception()),
+                  onRetry: () => ref.invalidate(
+                    employeeScheduleDetailReadProvider((
+                      ownerId: ownerId,
+                      scheduleId: scheduleId,
+                    )),
+                  ),
+                )
+              : schedule.value != null
+              ? _ScheduleDetails(result: schedule.value!)
+              : const AppLoading(label: 'Memuat detail jadwal'),
         ),
       ],
     );

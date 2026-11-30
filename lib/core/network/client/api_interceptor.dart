@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import '../../errors/api_error_handler.dart';
@@ -5,6 +7,7 @@ import '../../errors/app_exception.dart';
 
 typedef ApiLogSink = void Function(Map<String, Object?> event);
 typedef UnauthorizedResponseHandler = Future<void> Function();
+typedef ServerTimeCallback = void Function(DateTime serverTime);
 
 class ApiInterceptor extends Interceptor {
   static const transientBearerExtraKey = 'internal.transientBearerToken';
@@ -15,12 +18,14 @@ class ApiInterceptor extends Interceptor {
     required this._errorHandler,
     this._onUnauthorized,
     this._logSink,
+    this._onServerTime,
   });
 
   final Future<String?> Function() _tokenProvider;
   final ApiErrorHandler _errorHandler;
   final UnauthorizedResponseHandler? _onUnauthorized;
   final ApiLogSink? _logSink;
+  final ServerTimeCallback? _onServerTime;
   Future<void>? _unauthorizedHandling;
   bool _unauthorizedHandled = false;
 
@@ -64,6 +69,12 @@ class ApiInterceptor extends Interceptor {
         response.statusCode! < 300 &&
         _isLoginRequest(response.requestOptions)) {
       _unauthorizedHandled = false;
+    }
+    final dateHeader = response.headers.value('date');
+    if (dateHeader != null && _onServerTime != null) {
+      try {
+        _onServerTime(HttpDate.parse(dateHeader));
+      } catch (_) {}
     }
     _log({
       'event': 'response',

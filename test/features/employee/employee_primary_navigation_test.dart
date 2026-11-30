@@ -128,6 +128,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('footer page transition eases through its midpoint', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final routes = _primaryRoutes();
+    final router = GoRouter(
+      initialLocation: '/employee/home',
+      routes: [
+        ShellRoute(
+          builder: (context, state, child) => EmployeeStyleShell(
+            configuration: _employeeConfiguration(),
+            primaryRoutes: routes,
+            child: child,
+          ),
+          routes: [
+            for (final route in routes)
+              GoRoute(
+                path: route.location,
+                builder: (context, state) =>
+                    Text('Route ${route.navigation.label}'),
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+
+    final page = tester
+        .widget<PageView>(
+          find.byKey(const ValueKey('employee-primary-page-view')),
+        )
+        .controller!
+        .page!;
+    expect(page, inInclusiveRange(0.95, 1.1));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/employee/profile');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('schedule detail route remains outside primary PageView', (
     tester,
   ) async {

@@ -1,3 +1,11 @@
+## Stage 5.3 — Employee Offline Handling & Finalization (2026-11-30)
+
+- Hardened `GetResponseCacheRepository` with in-flight request deduplication (`_inFlight`) and monotonic `_requestSequence` so concurrent calls share one future and older responses cannot overwrite newer cache entries. Cache fallback remains strictly limited to `NetworkException` and `TimeoutException`; HTTP 401/403 and server errors are never converted to cache success.
+- Added `EmployeeForegroundRefresh` and wired it in `lib/app/app.dart` to `networkConnectivityStatusProvider` and `WidgetsBindingObserver`. Offline-to-online transitions are debounced (`500 ms`), deferred while backgrounded (`_pendingRefreshOnResume` checked on resume), and scoped to active Employee sessions (`serverRole == 'employee'`), invalidating `employeeProfileReadProvider`, `employeeTodayScheduleReadProvider`, `employeeTodayAttendanceReadProvider`, and `employeeAttendanceHistoryReadProvider` without resetting navigation or shell state.
+- Updated `EmployeeCachedDataNotice` to format `cachedAt` explicitly in `Asia/Jakarta` (`UTC+7` / `WIB`) regardless of device timezone, alongside the unverified server token notice.
+- Final Employee Workspace audit confirmed `EmployeeCachedDataNotice` is active across Home, Presensi, Profile, and Schedule Detail, with no check-in POST or mutating offline queue implemented.
+- Verification: `flutter analyze --no-pub` reported `No issues found!`; full `flutter test --no-pub --concurrency=1` passed (270 tests, including 14 new connectivity refresh tests and expanded cache/WIB notice tests). No Laravel change, live API request, commit, or push was performed.
+
 ## Stage 5.2 — Employee Workspace UI & API Integration (2026-11-30)
 
 - Home, Presensi, and Profile use the existing EmployeeStyleShell, NavigationRegistry, shared Dio/API client, EmployeeReadRepository, and account-scoped SQLite GET cache.

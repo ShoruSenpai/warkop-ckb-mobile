@@ -9,11 +9,26 @@ import '../../storage/secure/secure_storage_provider.dart';
 import '../client/api_client.dart';
 import '../connectivity/network_connectivity.dart';
 
+class ServerTimeNotifier extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void update(DateTime serverTime) {
+    state = serverTime;
+  }
+}
+
+final serverTimeProvider = NotifierProvider<ServerTimeNotifier, DateTime?>(
+  ServerTimeNotifier.new,
+);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
   final secureStorage = ref.watch(secureStorageServiceProvider);
   final client = ApiClient(
     config: ref.watch(appConfigProvider),
     tokenProvider: () => secureStorage.read(key: SecureStorageKeys.accessToken),
+    onServerTime: (serverTime) =>
+        ref.read(serverTimeProvider.notifier).update(serverTime),
     onUnauthorized: () async {
       final session = ref.read(sessionManagerProvider).value;
       final userId = session?.serverUserId;

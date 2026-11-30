@@ -76,7 +76,10 @@ Future<void> _submitLogin(WidgetTester tester, String role) async {
     ),
     'test-only-password',
   );
-  await tester.tap(find.text('Masuk'));
+  final submitBtn = find.widgetWithText(FilledButton, 'Masuk');
+  await tester.ensureVisible(submitBtn);
+  await tester.pumpAndSettle();
+  await tester.tap(submitBtn);
   await tester.pumpAndSettle();
 }
 

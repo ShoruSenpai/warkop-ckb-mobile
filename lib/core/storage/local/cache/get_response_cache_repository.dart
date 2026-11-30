@@ -20,18 +20,24 @@ class CachedGetResponse {
 ///
 /// Callers must provide a GET-only fetch callback and a stable key beginning
 /// with `GET:` that includes the path and any query parameters.
+///
+/// Concurrent requests for the same `(ownerUserId, requestKey)` are
+/// deduplicated, and a monotonic sequence prevents older responses from
+/// overwriting newer cache entries.
 class GetResponseCacheRepository {
   GetResponseCacheRepository(AppDatabase database)
     : _dao = GetResponseCacheDao(database);
 
   final GetResponseCacheDao _dao;
+  final Map<String, Future<CachedGetResponse>> _inFlight = {};
+  final Map<String, int> _requestSequence = {};
 
   Future<CachedGetResponse> get({
     required String ownerUserId,
     required String requestKey,
     required Future<Object?> Function() fetch,
     DateTime? fetchedAt,
-  }) async {
+  }) {
     final owner = ownerUserId.trim();
     if (owner.isEmpty) {
       throw ArgumentError.value(ownerUserId, 'ownerUserId');
@@ -40,15 +46,51 @@ class GetResponseCacheRepository {
       throw ArgumentError.value(requestKey, 'requestKey');
     }
 
+    final flightKey = '$owner\n$requestKey';
+    final existing = _inFlight[flightKey];
+    if (existing != null) return existing;
+
+    final sequence = (_requestSequence[flightKey] ?? 0) + 1;
+    _requestSequence[flightKey] = sequence;
+
+    final future = _executeGet(
+      owner: owner,
+      requestKey: requestKey,
+      flightKey: flightKey,
+      sequence: sequence,
+      fetch: fetch,
+      fetchedAt: fetchedAt,
+    );
+    _inFlight[flightKey] = future;
+    // Use `ignore()` on the whenComplete future so that any error from [future]
+    // is not re-broadcast as an unhandled error through the cleanup chain.
+    future.whenComplete(() {
+      if (identical(_inFlight[flightKey], future)) {
+        _inFlight.remove(flightKey);
+      }
+    }).ignore();
+    return future;
+  }
+
+  Future<CachedGetResponse> _executeGet({
+    required String owner,
+    required String requestKey,
+    required String flightKey,
+    required int sequence,
+    required Future<Object?> Function() fetch,
+    DateTime? fetchedAt,
+  }) async {
     try {
       final payload = await fetch();
       final timestamp = (fetchedAt ?? DateTime.now()).toUtc();
-      await _dao.upsert(
-        ownerUserId: owner,
-        requestKey: requestKey,
-        payload: payload,
-        cachedAt: timestamp,
-      );
+      if (_requestSequence[flightKey] == sequence) {
+        await _dao.upsert(
+          ownerUserId: owner,
+          requestKey: requestKey,
+          payload: payload,
+          cachedAt: timestamp,
+        );
+      }
       return CachedGetResponse(
         payload: payload,
         source: CachedGetSource.network,

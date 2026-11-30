@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/network/providers/network_providers.dart';
 import '../../../core/session/session_manager.dart';
 import '../../../core/session/session_state.dart';
 import '../data/authentication_providers.dart';
@@ -11,7 +12,13 @@ final loginControllerProvider = NotifierProvider<LoginController, LoginState>(
   LoginController.new,
 );
 
-enum LoginStatus { idle, submitting, failed, workspaceUnavailable }
+enum LoginStatus {
+  idle,
+  submitting,
+  failed,
+  activeSessionConflict,
+  workspaceUnavailable,
+}
 
 final class LoginState {
   const LoginState({
@@ -27,6 +34,8 @@ final class LoginState {
   final bool? serverTokenRevoked;
 
   bool get isSubmitting => status == LoginStatus.submitting;
+  bool get hasActiveSessionConflict =>
+      status == LoginStatus.activeSessionConflict;
 }
 
 class LoginController extends Notifier<LoginState> {
@@ -73,6 +82,23 @@ class LoginController extends Notifier<LoginState> {
         serverTokenRevoked: error.serverTokenRevoked,
       );
       return null;
+    } on ConflictException catch (error) {
+      state = LoginState(
+        status: error.code == 'ACTIVE_SESSION_EXISTS'
+            ? LoginStatus.activeSessionConflict
+            : LoginStatus.failed,
+        errorMessage: _safeErrorMessage(error, isLogout: false),
+      );
+      return null;
+    } on ApiException catch (error) {
+      state = LoginState(
+        status:
+            error.statusCode == 409 && error.code == 'ACTIVE_SESSION_EXISTS'
+            ? LoginStatus.activeSessionConflict
+            : LoginStatus.failed,
+        errorMessage: _safeErrorMessage(error, isLogout: false),
+      );
+      return null;
     } on Object catch (error) {
       state = LoginState(
         status: LoginStatus.failed,
@@ -84,6 +110,19 @@ class LoginController extends Notifier<LoginState> {
 
   Future<bool> logout() async {
     if (state.isSubmitting) return false;
+    final connectivity = ref
+        .read(networkConnectivityStatusProvider)
+        .asData
+        ?.value;
+    if (connectivity != null && !connectivity.hasNetworkInterface) {
+      state = const LoginState(
+        status: LoginStatus.failed,
+        errorMessage:
+            'Logout hanya dapat dilakukan saat terhubung ke internet.',
+      );
+      return false;
+    }
+
     state = const LoginState(status: LoginStatus.submitting);
 
     try {

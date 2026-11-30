@@ -5,35 +5,40 @@ import 'app_radius.dart';
 import 'app_typography.dart';
 
 abstract final class AppTheme {
-  static final ThemeData light = _create(Brightness.light);
-  static final ThemeData dark = _create(Brightness.dark);
+  static final ThemeData light = _createLight();
 
-  static ThemeData _create(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
+  static ThemeData _createLight() {
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: AppColors.cobalt,
-          brightness: brightness,
+          seedColor: AppColors.primary,
+          brightness: Brightness.light,
         ).copyWith(
-          primary: isDark ? AppColors.darkCobalt : AppColors.cobalt,
-          onPrimary: isDark ? AppColors.ink : AppColors.surface,
-          secondary: isDark ? AppColors.darkSlate : AppColors.slate,
-          onSecondary: isDark ? AppColors.darkCanvas : AppColors.surface,
-          tertiary: isDark ? AppColors.darkAccent : AppColors.accent,
-          onTertiary: AppColors.ink,
-          surface: isDark ? AppColors.darkSurface : AppColors.surface,
-          onSurface: isDark ? AppColors.darkInk : AppColors.ink,
-          onSurfaceVariant: isDark ? AppColors.darkSlate : AppColors.slate,
-          outline: isDark ? AppColors.darkLine : AppColors.line,
-          error: isDark ? AppColors.darkError : AppColors.error,
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          primaryContainer: AppColors.brandBlue,
+          onPrimaryContainer: AppColors.onPrimary,
+          secondary: AppColors.secondary,
+          onSecondary: AppColors.onPrimary,
+          secondaryContainer: AppColors.softPrimary,
+          onSecondaryContainer: AppColors.primary,
+          tertiary: AppColors.tertiary,
+          onTertiary: AppColors.onPrimary,
+          surface: AppColors.surface,
+          surfaceContainerLowest: AppColors.cardSurface,
+          surfaceContainerLow: AppColors.background,
+          onSurface: AppColors.ink,
+          onSurfaceVariant: AppColors.slate,
+          outline: AppColors.line,
+          outlineVariant: AppColors.line,
+          error: AppColors.error,
         );
-    final canvas = isDark ? AppColors.darkCanvas : AppColors.canvas;
-    final surface = isDark ? AppColors.darkSurface : AppColors.surface;
-    final line = isDark ? AppColors.darkLine : AppColors.line;
+    const canvas = AppColors.background;
+    final surface = colorScheme.surfaceContainerLowest;
+    const line = AppColors.line;
 
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: Brightness.light,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       textTheme: AppTypography.forColorScheme(colorScheme),
@@ -47,21 +52,22 @@ abstract final class AppTheme {
         color: surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: line),
+          side: const BorderSide(color: line),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: AppColors.background,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: line),
+          borderSide: const BorderSide(color: line),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: line),
+          borderSide: const BorderSide(color: line),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -70,18 +76,61 @@ abstract final class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: isDark
-            ? const Color(0xFF2B3B56)
-            : const Color(0xFFE8EEFC),
-        elevation: 0,
-        height: 72,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: colorScheme.primaryContainer,
+        elevation: 2,
+        shadowColor: AppColors.ink.withValues(alpha: 0.08),
+        height: 74,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurfaceVariant,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 12,
+          );
+        }),
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: canvas,
-        indicatorColor: isDark
-            ? const Color(0xFF2B3B56)
-            : const Color(0xFFE8EEFC),
+        backgroundColor: surface,
+        indicatorColor: colorScheme.primaryContainer,
+        groupAlignment: -0.65,
+        selectedIconTheme: IconThemeData(color: colorScheme.onPrimaryContainer),
+        unselectedIconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
+        selectedLabelTextStyle: TextStyle(
+          color: colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colorScheme.secondaryContainer,
+        side: BorderSide(color: colorScheme.outlineVariant),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        labelStyle: TextStyle(color: colorScheme.onSecondaryContainer),
+      ),
+      dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
     );
   }
 }

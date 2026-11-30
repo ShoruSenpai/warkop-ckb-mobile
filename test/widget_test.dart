@@ -90,7 +90,7 @@ void main() {
       serverRole: 'employee',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Halo, selamat datang'), findsOneWidget);
 
     final sessionStartedAt =
         storage.values[SecureStorageKeys.employeeSessionStartedAt];
@@ -104,7 +104,7 @@ void main() {
 
     container.read(appRouterProvider).go('/login');
     await tester.pumpAndSettle();
-    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Halo, selamat datang'), findsOneWidget);
 
     await sessions.logout();
     await tester.pumpAndSettle();
@@ -138,8 +138,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Beranda'), findsOneWidget);
-    expect(find.textContaining('Selamat datang, Priscilla'), findsOneWidget);
+    expect(find.text('Halo, selamat datang'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Presensi'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
@@ -219,7 +218,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Presensi'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);

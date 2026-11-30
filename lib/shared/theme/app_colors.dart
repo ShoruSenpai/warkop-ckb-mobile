@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const cobalt = Color(0xFF2458D3);
+  static const brandBlue = Color(0xFF1E56D9);
+  static const brandBlueDeep = Color(0xFF123BA8);
+  static const primary = Color(0xFF003EB2);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const secondary = Color(0xFF4C5C91);
+  static const tertiary = Color(0xFF842B00);
+  static const error = Color(0xFFBA1A1A);
+  static const background = Color(0xFFF4F6FB);
+  static const canvas = background;
+  static const surface = Color(0xFFF4F6FB);
+  static const cardSurface = Color(0xFFFFFFFF);
+  static const softPrimary = Color(0xFFEAF0FF);
   static const ink = Color(0xFF17243A);
-  static const slate = Color(0xFF63738F);
-  static const canvas = Color(0xFFF4F6FB);
-  static const surface = Color(0xFFFFFFFF);
-  static const line = Color(0xFFE2E7F0);
-  static const accent = Color(0xFFE2A33B);
-  static const error = Color(0xFFB42318);
-  static const darkCanvas = Color(0xFF101723);
-  static const darkSurface = Color(0xFF192333);
-  static const darkInk = Color(0xFFF1F4FA);
-  static const darkSlate = Color(0xFFB1BCD0);
-  static const darkLine = Color(0xFF344157);
-  static const darkCobalt = Color(0xFF9AB6FF);
-  static const darkAccent = Color(0xFFF0BD69);
-  static const darkError = Color(0xFFFFB4AB);
+  static const slate = Color(0xFF56647E);
+  static const line = Color(0xFFE2E8F4);
+  static const statusLive = Color(0xFF22C55E);
+  static const statusSuccess = Color(0xFF16A34A);
+  static const badgeAlert = Color(0xFFEF4444);
 }

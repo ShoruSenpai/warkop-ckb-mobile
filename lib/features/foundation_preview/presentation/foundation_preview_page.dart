@@ -9,7 +9,6 @@ import '../../../app/responsive/responsive_container.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/app_radius.dart';
 import '../../../shared/theme/app_spacing.dart';
-import '../../../shared/theme/theme_mode_controller.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_dialog.dart';
 import '../../../shared/widgets/app_empty_state.dart';
@@ -67,7 +66,7 @@ class _PreviewHeader extends ConsumerWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.x6),
       decoration: BoxDecoration(
-        color: AppColors.cobalt,
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(AppRadius.feature),
       ),
       child: Column(
@@ -84,21 +83,6 @@ class _PreviewHeader extends ConsumerWidget {
                     fontSize: 11,
                     letterSpacing: 0.5,
                   ),
-                ),
-              ),
-              IconButton.filledTonal(
-                tooltip: Theme.of(context).brightness == Brightness.light
-                    ? 'Aktifkan tema gelap'
-                    : 'Aktifkan tema terang',
-                onPressed: ref.read(themeModeProvider.notifier).toggle,
-                icon: FaIcon(
-                  Theme.of(context).brightness == Brightness.light
-                      ? FontAwesomeIcons.moon
-                      : FontAwesomeIcons.sun,
-                ),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.cobalt,
                 ),
               ),
             ],
@@ -226,10 +210,10 @@ class _ComponentCard extends StatelessWidget {
               spacing: AppSpacing.x2,
               runSpacing: AppSpacing.x2,
               children: [
-                _ColorSwatch(color: AppColors.cobalt, label: 'Cobalt'),
+                _ColorSwatch(color: AppColors.primary, label: 'Primary'),
                 _ColorSwatch(color: AppColors.ink, label: 'Ink'),
                 _ColorSwatch(color: AppColors.canvas, label: 'Canvas'),
-                _ColorSwatch(color: AppColors.accent, label: 'Aksen'),
+                _ColorSwatch(color: AppColors.tertiary, label: 'Tertiary'),
               ],
             ),
           ],

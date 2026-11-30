@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warkop_ckb_mobile/core/errors/app_exception.dart';
 import 'package:warkop_ckb_mobile/core/storage/local/cache/get_response_cache_repository.dart';
+import 'package:warkop_ckb_mobile/features/employee/attendance/presentation/employee_attendance_page.dart';
+import 'package:warkop_ckb_mobile/features/employee/data/employee_api.dart';
 import 'package:warkop_ckb_mobile/features/employee/data/employee_read_repository.dart';
 import 'package:warkop_ckb_mobile/features/employee/home/presentation/employee_home_page.dart';
 import 'package:warkop_ckb_mobile/features/employee/presentation/employee_read_providers.dart';
@@ -62,6 +64,11 @@ void main() {
     expect(find.text('Lihat detail jadwal'), findsOneWidget);
     expect(find.text('present'), findsOneWidget);
     expect(find.textContaining('Data tersimpan offline'), findsNWidgets(3));
+    expect(find.textContaining('WIB'), findsNWidgets(3));
+    expect(
+      find.textContaining('Validitas token server belum dapat diverifikasi'),
+      findsNWidgets(3),
+    );
     expect(find.textContaining('29/11/2026'), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
@@ -96,6 +103,240 @@ void main() {
     expect(find.textContaining('Data tersimpan offline'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Home refresh reloads its GET data when pulled from the top', (
+    tester,
+  ) async {
+    final attempts = <String, int>{};
+    Future<EmployeeReadResult<T>> result<T>(String key, T data) async {
+      attempts.update(key, (value) => value + 1, ifAbsent: () => 1);
+      return EmployeeReadResult(
+        data: data,
+        source: CachedGetSource.network,
+        cachedAt: DateTime(2026, 11, 29),
+      );
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+          employeeProfileReadProvider.overrideWith(
+            (ref, owner) => result('profile', _profileResultData),
+          ),
+          employeeTodayScheduleReadProvider.overrideWith(
+            (ref, owner) => result('schedule', const <Map<String, Object?>>[]),
+          ),
+          employeeTodayAttendanceReadProvider.overrideWith(
+            (ref, owner) => result('today', const <Map<String, Object?>>[]),
+          ),
+        ],
+        child: const MaterialApp(home: EmployeeHomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _pullFromTop(tester);
+
+    expect(attempts, {'profile': 2, 'schedule': 2, 'today': 2});
+  });
+
+  testWidgets(
+    'Presensi refresh reloads today and history when pulled from the top',
+    (tester) async {
+      final attempts = <String, int>{};
+      Future<EmployeeReadResult<T>> result<T>(String key, T data) async {
+        attempts.update(key, (value) => value + 1, ifAbsent: () => 1);
+        return EmployeeReadResult(
+          data: data,
+          source: CachedGetSource.network,
+          cachedAt: DateTime(2026, 11, 29),
+        );
+      }
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+            employeeTodayAttendanceReadProvider.overrideWith(
+              (ref, owner) => result('today', const <Map<String, Object?>>[]),
+            ),
+            employeeAttendanceHistoryReadProvider.overrideWith(
+              (ref, owner) => result(
+                'history',
+                const EmployeeApiPage(data: [], links: {}, meta: {}),
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: EmployeeAttendancePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _pullFromTop(tester);
+
+      expect(attempts, {'today': 2, 'history': 2});
+    },
+  );
+
+  testWidgets('Profile refresh reloads its GET when pulled from the top', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+          employeeProfileReadProvider.overrideWith((ref, owner) async {
+            attempts++;
+            return _profileResult(DateTime(2026, 11, 29));
+          }),
+        ],
+        child: const MaterialApp(home: EmployeeProfilePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _pullFromTop(tester);
+
+    expect(attempts, 2);
+  });
+
+  testWidgets(
+    'Profile places its information groups side by side when expanded',
+    (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+            employeeProfileReadProvider.overrideWith(
+              (ref, owner) async => _profileResult(DateTime(2026, 11, 29)),
+            ),
+          ],
+          child: const MaterialApp(home: EmployeeProfilePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(800, 1024);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('employee-profile-wide-groups')),
+        findsNothing,
+      );
+
+      tester.view.physicalSize = const Size(1024, 768);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('employee-profile-wide-groups')),
+        findsOneWidget,
+      );
+      expect(find.text('Data karyawan'), findsOneWidget);
+      expect(find.text('Data akun'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Employee pages remain usable at compact, medium, and expanded widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final viewport in [
+        const Size(390, 844),
+        const Size(800, 1024),
+        const Size(1024, 768),
+      ]) {
+        tester.view.physicalSize = viewport;
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('home-$viewport'),
+            overrides: [
+              employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+              employeeProfileReadProvider.overrideWith(
+                (ref, owner) async => _profileResult(DateTime(2026, 11, 29)),
+              ),
+              employeeTodayScheduleReadProvider.overrideWith(
+                (ref, owner) async => EmployeeReadResult(
+                  data: const [],
+                  source: CachedGetSource.network,
+                  cachedAt: DateTime(2026, 11, 29),
+                ),
+              ),
+              employeeTodayAttendanceReadProvider.overrideWith(
+                (ref, owner) async => EmployeeReadResult(
+                  data: const [],
+                  source: CachedGetSource.network,
+                  cachedAt: DateTime(2026, 11, 29),
+                ),
+              ),
+              employeeAttendanceHistoryReadProvider.overrideWith(
+                (ref, owner) async => EmployeeReadResult(
+                  data: const EmployeeApiPage(data: [], links: {}, meta: {}),
+                  source: CachedGetSource.network,
+                  cachedAt: DateTime(2026, 11, 29),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: EmployeeHomePage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Priscilla'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('attendance-$viewport'),
+            overrides: [
+              employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+              employeeTodayAttendanceReadProvider.overrideWith(
+                (ref, owner) async => EmployeeReadResult(
+                  data: const [],
+                  source: CachedGetSource.network,
+                  cachedAt: DateTime(2026, 11, 29),
+                ),
+              ),
+              employeeAttendanceHistoryReadProvider.overrideWith(
+                (ref, owner) async => EmployeeReadResult(
+                  data: const EmployeeApiPage(data: [], links: {}, meta: {}),
+                  source: CachedGetSource.network,
+                  cachedAt: DateTime(2026, 11, 29),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: EmployeeAttendancePage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Presensi'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('profile-$viewport'),
+            overrides: [
+              employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+              employeeProfileReadProvider.overrideWith(
+                (ref, owner) async => _profileResult(DateTime(2026, 11, 29)),
+              ),
+            ],
+            child: const MaterialApp(home: EmployeeProfilePage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Priscilla'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('Home presents safe transport error without exposing details', (
     tester,
@@ -175,11 +416,14 @@ void main() {
     );
     expect(attempts, 1);
 
+    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
 
     expect(attempts, 2);
     expect(find.text('Data karyawan'), findsOneWidget);
+    expect(find.text('P'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -229,3 +473,14 @@ EmployeeReadResult<Map<String, Object?>> _profileResult(DateTime savedAt) =>
       source: CachedGetSource.cache,
       cachedAt: savedAt,
     );
+
+const _profileResultData = <String, Object?>{
+  'employee': {'full_name': 'Priscilla'},
+  'account': {'role': 'employee'},
+};
+
+Future<void> _pullFromTop(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView), const Offset(0, 320));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pumpAndSettle();
+}

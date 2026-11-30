@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/providers/network_providers.dart';
+import '../../core/session/local_session_policy.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/session/session_state.dart';
 import '../../features/auth/presentation/login_page.dart';
@@ -34,6 +35,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     onLocalExpiryCheck: () =>
         unawaited(ref.read(sessionManagerProvider.notifier).expireIfInactive()),
     refreshListenable: refresh,
+    readNow: () => ref.read(sessionClockProvider)(),
   );
   ref.onDispose(() {
     router.dispose();
@@ -48,8 +50,10 @@ abstract final class AppRouter {
     required bool Function() readIsOffline,
     required void Function() onLocalExpiryCheck,
     required Listenable refreshListenable,
+    DateTime Function()? readNow,
   }) {
     const workspaceResolver = WorkspaceResolver();
+    final nowProvider = readNow ?? DateTime.now;
 
     return GoRouter(
       initialLocation: '/',
@@ -57,10 +61,11 @@ abstract final class AppRouter {
       redirect: (context, state) {
         final sessionState = readSession();
         final session = sessionState.value;
+        final now = nowProvider().toUtc();
         if (session?.status == SessionStatus.authenticated &&
             session?.serverRole == 'employee' &&
             session?.localExpiresAt != null &&
-            !DateTime.now().toUtc().isBefore(
+            !now.isBefore(
               session!.localExpiresAt!.toUtc(),
             )) {
           onLocalExpiryCheck();
@@ -69,6 +74,7 @@ abstract final class AppRouter {
           session: session,
           isLoading: sessionState.isLoading && !sessionState.hasValue,
           location: state.uri.path,
+          now: now,
         );
       },
       routes: [
@@ -109,9 +115,7 @@ abstract final class AppRouter {
             return EmployeeStyleShell(
               configuration: configuration,
               primaryRoutes: NavigationRegistry.employeePrimaryRoutes,
-              isOffline:
-                  readIsOffline() ||
-                  readSession().value?.serverValidated == false,
+              isOffline: readIsOffline(),
               child: child,
             );
           },
@@ -153,9 +157,7 @@ abstract final class AppRouter {
                 }
                 return EmployeeStyleShell(
                   configuration: currentConfiguration!,
-                  isOffline:
-                      readIsOffline() ||
-                      readSession().value?.serverValidated == false,
+                  isOffline: readIsOffline(),
                   child: page,
                 );
               },
@@ -194,9 +196,7 @@ abstract final class AppRouter {
                     return switch (registeredConfiguration.type) {
                       WorkspaceType.employeeStyle => EmployeeStyleShell(
                         configuration: registeredConfiguration,
-                        isOffline:
-                            readIsOffline() ||
-                            readSession().value?.serverValidated == false,
+                        isOffline: readIsOffline(),
                         child: page,
                       ),
                       WorkspaceType.cashier => CashierShell(
