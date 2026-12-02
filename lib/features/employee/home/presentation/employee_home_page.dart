@@ -13,10 +13,12 @@ import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_error_view.dart';
 import '../../data/employee_read_models.dart';
 import '../../data/employee_read_repository.dart';
+import '../../data/employee_schedule_availability.dart';
 import '../../presentation/employee_cached_data_notice.dart';
 import '../../presentation/employee_design_components.dart';
 import '../../presentation/employee_pull_to_refresh.dart';
 import '../../presentation/employee_read_providers.dart';
+import '../../presentation/employee_schedule_status_card.dart';
 import '../../profile/data/employee_profile_view_data.dart';
 
 class EmployeeHomePage extends ConsumerWidget {
@@ -36,6 +38,10 @@ class EmployeeHomePage extends ConsumerWidget {
     final attendances = ref.watch(employeeTodayAttendanceReadProvider(ownerId));
     final serverTime = ref.watch(serverTimeProvider);
     final profileResult = profile.value;
+    final scheduleAvailability = EmployeeScheduleAvailability.resolve(
+      schedules.value?.data ?? const [],
+      now: serverTime ?? DateTime.now().toUtc(),
+    );
 
     return EmployeePullToRefresh(
       onRefresh: () => _refreshHome(ref, ownerId),
@@ -73,7 +79,13 @@ class EmployeeHomePage extends ConsumerWidget {
                           emptyTitle: 'Belum ada catatan presensi',
                           emptyMessage:
                               'Catatan presensi hari ini belum tersedia.',
-                          content: (items) => _AttendanceContent(items: items),
+                          emptyContent: _EmptyHomeAttendance(
+                            availability: scheduleAvailability,
+                          ),
+                          content: (items) => _AttendanceContent(
+                            items: items,
+                            availability: scheduleAvailability,
+                          ),
                         );
                     final schedulePanel =
                         _ReadPanel<List<Map<String, Object?>>>(
@@ -85,6 +97,7 @@ class EmployeeHomePage extends ConsumerWidget {
                           ),
                           emptyTitle: 'Belum ada jadwal',
                           emptyMessage: 'Jadwal kerja hari ini belum tersedia.',
+                          emptyContent: const _EmptyScheduleContent(),
                           content: (items) => _ScheduleContent(items: items),
                         );
 
@@ -227,6 +240,7 @@ class _ReadPanel<T> extends StatelessWidget {
     required this.emptyTitle,
     required this.emptyMessage,
     required this.content,
+    this.emptyContent,
     this.highlighted = false,
   });
 
@@ -237,6 +251,7 @@ class _ReadPanel<T> extends StatelessWidget {
   final String emptyTitle;
   final String emptyMessage;
   final Widget Function(T data) content;
+  final Widget? emptyContent;
   final bool highlighted;
 
   @override
@@ -251,7 +266,8 @@ class _ReadPanel<T> extends StatelessWidget {
                 const SizedBox(height: AppSpacing.x3),
               ],
               _isEmpty(result.data)
-                  ? AppEmptyState(title: emptyTitle, message: emptyMessage)
+                  ? emptyContent ??
+                        AppEmptyState(title: emptyTitle, message: emptyMessage)
                   : content(result.data),
             ],
           )
@@ -286,6 +302,34 @@ class _ScheduleContent extends StatelessWidget {
         if (item != items.first) const Divider(height: AppSpacing.x6),
         _ScheduleRow(item: EmployeeScheduleReadModel.fromResource(item)),
       ],
+    ],
+  );
+}
+
+class _EmptyScheduleContent extends StatelessWidget {
+  const _EmptyScheduleContent();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('—', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: AppSpacing.x3),
+      const EmployeeInsetBox(
+        child: Wrap(
+          spacing: AppSpacing.x6,
+          runSpacing: AppSpacing.x3,
+          children: [
+            EmployeeInfoField(label: 'Tanggal', value: '—'),
+            EmployeeInfoField(label: 'Waktu kerja', value: '—'),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.x2),
+      Text(
+        'Jadwal hari ini belum tersedia.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     ],
   );
 }
@@ -363,20 +407,55 @@ class _ScheduleDetailButton extends StatelessWidget {
 }
 
 class _AttendanceContent extends StatelessWidget {
-  const _AttendanceContent({required this.items});
+  const _AttendanceContent({required this.items, required this.availability});
 
   final List<Map<String, Object?>> items;
+  final EmployeeScheduleAvailability availability;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      EmployeeScheduleStatusCard(availability: availability),
+      const SizedBox(height: AppSpacing.x4),
       for (final item in items) ...[
         if (item != items.first) const Divider(height: AppSpacing.x6),
         _AttendanceSummary(
           item: EmployeeAttendanceReadModel.fromResource(item),
         ),
       ],
+    ],
+  );
+}
+
+class _EmptyHomeAttendance extends StatelessWidget {
+  const _EmptyHomeAttendance({required this.availability});
+
+  final EmployeeScheduleAvailability availability;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      EmployeeScheduleStatusCard(availability: availability),
+      const SizedBox(height: AppSpacing.x4),
+      const EmployeeInsetBox(
+        child: Wrap(
+          spacing: AppSpacing.x6,
+          runSpacing: AppSpacing.x3,
+          children: [
+            EmployeeInfoField(label: 'Tanggal', value: '—'),
+            EmployeeInfoField(label: 'Status', value: '—'),
+            EmployeeInfoField(label: 'Masuk', value: '—'),
+            EmployeeInfoField(label: 'Pulang', value: '—'),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.x2),
+      Text(
+        'Presensi belum tercatat hari ini.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     ],
   );
 }

@@ -1,21 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/responsive/device_classification.dart';
 import '../../../../app/responsive/responsive_builder.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/network/providers/network_providers.dart';
+import '../../../../core/session/session_manager.dart';
+import '../../../../core/session/session_state.dart';
 import '../../../../shared/theme/app_radius.dart';
 import '../../../../shared/theme/app_spacing.dart';
-import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_error_view.dart';
 import '../../data/employee_api.dart';
 import '../../data/employee_read_models.dart';
 import '../../data/employee_read_repository.dart';
+import '../../data/employee_schedule_availability.dart';
 import '../../presentation/employee_cached_data_notice.dart';
 import '../../presentation/employee_design_components.dart';
 import '../../presentation/employee_pull_to_refresh.dart';
 import '../../presentation/employee_read_providers.dart';
+import '../../presentation/employee_schedule_status_card.dart';
+import 'employee_attendance_check_in_page.dart';
+import 'employee_attendance_detail_dialog.dart';
 
 class EmployeeAttendancePage extends ConsumerWidget {
   const EmployeeAttendancePage({super.key});
@@ -30,6 +37,8 @@ class EmployeeAttendancePage extends ConsumerWidget {
     }
 
     final today = ref.watch(employeeTodayAttendanceReadProvider(ownerId));
+    final schedules = ref.watch(employeeTodayScheduleReadProvider(ownerId));
+    final serverTime = ref.watch(serverTimeProvider);
     final history = ref.watch(employeeAttendanceHistoryReadProvider(ownerId));
     final result = history.value;
     final colors = Theme.of(context).colorScheme;
@@ -62,6 +71,12 @@ class EmployeeAttendancePage extends ConsumerWidget {
             ),
             body: ResponsiveBuilder(
               builder: (context, windowClass) {
+                final availability = schedules.value == null
+                    ? const EmployeeScheduleAvailability()
+                    : EmployeeScheduleAvailability.resolve(
+                        schedules.value!.data,
+                        now: serverTime ?? DateTime.now().toUtc(),
+                      );
                 final todayCard = EmployeeSectionCard(
                   title: 'Status hari ini',
                   icon: FontAwesomeIcons.clock,
@@ -69,22 +84,47 @@ class EmployeeAttendancePage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (schedules.value != null) ...[
+                        EmployeeScheduleStatusCard(availability: availability),
+                        const SizedBox(height: AppSpacing.x4),
+                      ],
                       _todayContent(context, ref, ownerId, today),
                       const SizedBox(height: AppSpacing.x4),
-                      OutlinedButton.icon(
-                        onPressed: null,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const FaIcon(FontAwesomeIcons.clock, size: 15),
-                        label: const Text('Mulai Presensi Hari Ini'),
+                      Builder(
+                        builder: (context) {
+                          final attendanceResult = today.value;
+                          final canCheckIn =
+                              schedules.value != null &&
+                              !schedules.value!.isOffline &&
+                              today.value != null &&
+                              !today.value!.isOffline &&
+                              today.value!.data.isEmpty &&
+                              availability.current != null;
+                          return OutlinedButton.icon(
+                            onPressed: canCheckIn
+                                ? () => _startCheckIn(context, ref, ownerId)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const FaIcon(
+                              FontAwesomeIcons.clock,
+                              size: 15,
+                            ),
+                            label: Text(
+                              attendanceResult?.data.isNotEmpty == true
+                                  ? 'Presensi Hari Ini Tercatat'
+                                  : 'Mulai Presensi Hari Ini',
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.x2),
                       Text(
-                        'Proses check-in akan tersedia pada tahap berikutnya.',
+                        'Check-in memerlukan koneksi internet, izin kamera, dan izin lokasi.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -105,7 +145,7 @@ class EmployeeAttendancePage extends ConsumerWidget {
                         EmployeeCachedDataNotice(cachedAt: result.cachedAt),
                         const SizedBox(height: AppSpacing.x4),
                       ],
-                      _HistoryList(page: result.data),
+                      _HistoryList(page: result.data, ownerId: ownerId),
                     ] else if (history.hasError) ...[
                       AppErrorView(
                         message: _safeMessage(history.error ?? Exception()),
@@ -162,10 +202,7 @@ class _HistorySectionHeader extends StatelessWidget {
       spacing: AppSpacing.x2,
       runSpacing: AppSpacing.x2,
       children: [
-        Text(
-          'Riwayat presensi',
-          style: theme.textTheme.titleLarge,
-        ),
+        Text('Riwayat presensi', style: theme.textTheme.titleLarge),
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.x3,
@@ -189,17 +226,15 @@ class _HistorySectionHeader extends StatelessWidget {
 }
 
 class _HistoryList extends StatelessWidget {
-  const _HistoryList({required this.page});
+  const _HistoryList({required this.page, required this.ownerId});
 
   final EmployeeApiPage page;
+  final String ownerId;
 
   @override
   Widget build(BuildContext context) {
     if (page.data.isEmpty) {
-      return const AppEmptyState(
-        title: 'Belum ada riwayat presensi',
-        message: 'Riwayat akan muncul setelah tersedia dari server.',
-      );
+      return const _EmptyAttendanceRecord();
     }
 
     return Column(
@@ -209,6 +244,15 @@ class _HistoryList extends StatelessWidget {
           if (item != page.data.first) const SizedBox(height: AppSpacing.x3),
           _AttendanceRecord(
             item: EmployeeAttendanceReadModel.fromResource(item),
+            onTap: item['id'] is int || int.tryParse('${item['id']}') != null
+                ? () => showDialog<void>(
+                    context: context,
+                    builder: (_) => EmployeeAttendanceDetailDialog(
+                      ownerId: ownerId,
+                      attendanceId: int.parse('${item['id']}'),
+                    ),
+                  )
+                : null,
           ),
         ],
       ],
@@ -231,10 +275,7 @@ Widget _todayContent(
           const SizedBox(height: AppSpacing.x3),
         ],
         if (result.data.isEmpty)
-          const AppEmptyState(
-            title: 'Status belum tersedia',
-            message: 'Server belum mengirim catatan presensi untuk hari ini.',
-          )
+          const _EmptyTodayAttendance()
         else
           for (final item in result.data)
             _AttendanceRecord(
@@ -254,11 +295,103 @@ Widget _todayContent(
   return const LinearProgressIndicator();
 }
 
+class _EmptyTodayAttendance extends StatelessWidget {
+  const _EmptyTodayAttendance();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      EmployeeInsetBox(
+        child: Wrap(
+          spacing: AppSpacing.x6,
+          runSpacing: AppSpacing.x3,
+          children: const [
+            EmployeeInfoField(label: 'Tanggal', value: '—'),
+            EmployeeInfoField(label: 'Status', value: '—'),
+            EmployeeInfoField(label: 'Masuk', value: '—'),
+            EmployeeInfoField(label: 'Pulang', value: '—'),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.x2),
+      Text(
+        'Presensi belum tercatat hari ini.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ],
+  );
+}
+
+class _EmptyAttendanceRecord extends StatelessWidget {
+  const _EmptyAttendanceRecord();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: colors.outline, width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: colors.onSurface.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(AppSpacing.x5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const FaIcon(FontAwesomeIcons.calendarCheck, size: 16),
+              const SizedBox(width: AppSpacing.x3),
+              Expanded(
+                child: Text(
+                  'Tanggal —',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const EmployeeStatusBadge(status: '—'),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x3),
+          const EmployeeInsetBox(
+            child: Wrap(
+              spacing: AppSpacing.x6,
+              runSpacing: AppSpacing.x3,
+              children: [
+                EmployeeInfoField(label: 'Masuk', value: '—'),
+                EmployeeInfoField(label: 'Pulang', value: '—'),
+                EmployeeInfoField(label: 'Jenis', value: '—'),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x2),
+          Text(
+            'Riwayat belum tersedia.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AttendanceRecord extends StatelessWidget {
-  const _AttendanceRecord({required this.item, this.embedded = false});
+  const _AttendanceRecord({
+    required this.item,
+    this.embedded = false,
+    this.onTap,
+  });
 
   final EmployeeAttendanceReadModel item;
   final bool embedded;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -332,23 +465,70 @@ class _AttendanceRecord extends StatelessWidget {
 
     if (embedded) return body;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: colors.outline, width: 1.1),
-        boxShadow: [
-          BoxShadow(
-            color: colors.onSurface.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: colors.outline, width: 1.1),
+            boxShadow: [
+              BoxShadow(
+                color: colors.onSurface.withValues(alpha: 0.07),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-        ],
+          padding: const EdgeInsets.all(AppSpacing.x5),
+          child: body,
+        ),
       ),
-      padding: const EdgeInsets.all(AppSpacing.x5),
-      child: body,
     );
   }
+}
+
+Future<void> _startCheckIn(
+  BuildContext context,
+  WidgetRef ref,
+  String ownerId,
+) async {
+  final session = ref.read(sessionManagerProvider).value;
+  if (session?.status != SessionStatus.authenticated ||
+      session?.serverRole != 'employee' ||
+      session?.serverUserId != ownerId) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Sesi tidak tersedia. Masuk kembali untuk check-in.'),
+      ),
+    );
+    return;
+  }
+
+  try {
+    final connection = await ref
+        .read(networkConnectivityProvider)
+        .checkStatus();
+    if (!context.mounted) return;
+    if (!connection.hasNetworkInterface) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Check-in memerlukan koneksi internet.')),
+      );
+      return;
+    }
+  } on Object {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Check-in memerlukan koneksi internet.')),
+    );
+    return;
+  }
+
+  if (context.mounted) context.push(EmployeeAttendanceCheckInPage.routePath);
 }
 
 String _formatDate(Object? value) {

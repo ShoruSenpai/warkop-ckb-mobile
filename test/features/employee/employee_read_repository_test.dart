@@ -119,6 +119,46 @@ void main() {
   );
 
   test(
+    'reads cached attendance detail before fetching its latest resource',
+    () async {
+      adapter.attendanceDetail = {
+        'id': 21,
+        'attendance_date': '2026-11-30',
+        'selfie_image_url': 'https://r2.example.test/old.webp',
+        'employee': {'employee_code': 'EMP-10', 'full_name': 'Demo Karyawan'},
+      };
+      await repository.getAttendance(ownerUserId: 'user-a', attendanceId: 21);
+
+      adapter.attendanceDetail = {
+        ...adapter.attendanceDetail,
+        'selfie_image_url': 'https://r2.example.test/new.webp',
+      };
+      final cached = await repository.getCachedAttendance(
+        ownerUserId: 'user-a',
+        attendanceId: 21,
+      );
+
+      expect(cached?.source, CachedGetSource.cache);
+      expect(
+        cached?.data['selfie_image_url'],
+        'https://r2.example.test/old.webp',
+      );
+      expect(adapter.requests, hasLength(1));
+
+      final synced = await repository.getAttendance(
+        ownerUserId: 'user-a',
+        attendanceId: 21,
+      );
+      expect(synced.source, CachedGetSource.network);
+      expect(
+        synced.data['selfie_image_url'],
+        'https://r2.example.test/new.webp',
+      );
+      expect(adapter.requests, hasLength(2));
+    },
+  );
+
+  test(
     'does not return cached Employee data after Laravel rejects authorization',
     () async {
       await repository.getProfile(ownerUserId: 'user-a');
@@ -154,6 +194,11 @@ class _EmployeeReadAdapter implements HttpClientAdapter {
   final requests = <_ReadRequest>[];
   bool failNetwork = false;
   int statusCode = 200;
+  Map<String, Object?> attendanceDetail = {
+    'id': 21,
+    'attendance_date': '2026-11-30',
+    'selfie_image_url': 'https://r2.example.test/attendance.webp',
+  };
 
   @override
   Future<ResponseBody> fetch(
@@ -200,6 +245,7 @@ class _EmployeeReadAdapter implements HttpClientAdapter {
           'end_time': '16:00:00',
         },
       },
+      '/employee/attendances/21' => {'success': true, 'data': attendanceDetail},
       _ => {'success': true, 'data': []},
     };
     return ResponseBody.fromString(

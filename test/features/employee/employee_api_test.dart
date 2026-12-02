@@ -91,7 +91,7 @@ void main() {
     client.close();
   });
 
-  test('sends check-in as authenticated multipart with Laravel field names', () async {
+  test('sends final WebP check-in as authenticated multipart with Laravel fields', () async {
     final adapter = _EmployeeAdapter();
     final client = ApiClient(
       config: config,
@@ -100,9 +100,22 @@ void main() {
     );
     final api = EmployeeApi(client);
     final image = File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}employee-selfie.jpg',
+      '${Directory.systemTemp.path}${Platform.pathSeparator}employee-selfie.webp',
     );
-    await image.writeAsBytes([0xff, 0xd8, 0xff, 0xd9]);
+    await image.writeAsBytes([
+      0x52,
+      0x49,
+      0x46,
+      0x46,
+      0x24,
+      0,
+      0,
+      0,
+      0x57,
+      0x45,
+      0x42,
+      0x50,
+    ]);
 
     try {
       await api.checkIn(
@@ -121,11 +134,13 @@ void main() {
       );
       expect(request.headers['content-type'], contains('multipart/form-data'));
       expect(body, contains('name="selfie_image"'));
-      expect(body, contains('filename="employee-selfie.jpg"'));
+      expect(body, contains('filename="employee-selfie.webp"'));
+      expect(body, contains('content-type: image/webp'));
       expect(body, contains('name="latitude"'));
       expect(body, contains('-6.2'));
       expect(body, contains('name="longitude"'));
       expect(body, contains('106.8'));
+      expect(body, isNot(contains('name="accuracy"')));
     } finally {
       await image.delete();
       client.close();

@@ -103,30 +103,37 @@ class NavigationRenderer extends StatelessWidget {
   }) {
     final colors = Theme.of(context).colorScheme;
     if (isCenterProminent) {
-      final circle = Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isSelected
-                ? [AppColors.primary, AppColors.brandBlueDeep]
-                : [AppColors.brandBlue, AppColors.brandBlueDeep],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandBlue.withValues(
-                alpha: isSelected ? 0.36 : 0.24,
-              ),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+      final circle = Transform.translate(
+        offset: const Offset(0, -24),
+        child: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isSelected
+                  ? [AppColors.primary, AppColors.brandBlueDeep]
+                  : [AppColors.brandBlue, AppColors.brandBlueDeep],
             ),
-          ],
-        ),
-        child: Center(
-          child: FaIcon(item.icon, size: 18, color: colors.onPrimary),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brandBlue.withValues(
+                  alpha: isSelected ? 0.36 : 0.24,
+                ),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(
+            child: FaIcon(
+              isSelected ? item.selectedIcon ?? item.icon : item.icon,
+              size: 23,
+              color: colors.onPrimary,
+            ),
+          ),
         ),
       );
       return NavigationDestination(
@@ -138,7 +145,10 @@ class NavigationRenderer extends StatelessWidget {
 
     return NavigationDestination(
       icon: FaIcon(item.icon),
-      selectedIcon: FaIcon(item.icon, color: colors.primary),
+      selectedIcon: FaIcon(
+        item.selectedIcon ?? item.icon,
+        color: colors.primary,
+      ),
       label: item.label,
     );
   }

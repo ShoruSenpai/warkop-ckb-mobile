@@ -9,6 +9,7 @@ class NavigationItem {
     required this.icon,
     required this.order,
     required this.workspace,
+    this.selectedIcon,
     this.isVisible = true,
     this.requiredPermission,
   });
@@ -16,6 +17,7 @@ class NavigationItem {
   final String location;
   final String label;
   final FaIconData icon;
+  final FaIconData? selectedIcon;
   final int order;
   final WorkspaceRole workspace;
   final bool isVisible;

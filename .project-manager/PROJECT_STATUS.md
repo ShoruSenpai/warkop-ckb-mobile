@@ -1,3 +1,11 @@
+## Stage 5.4 — Employee Attendance Check-in (2026-12-01)
+
+- Implemented the verified Laravel multipart check-in contract with the existing Dio/session stack: `POST /employee/attendances/check-in`, fields `selfie_image` (WebP), `latitude`, and `longitude`. Laravel does not accept accuracy; client GPS accuracy is shown but not sent.
+- Added a secondary check-in route in the Employee shell, connectivity/session preflight, foreground camera/location permission, actual GPS coordinates, front-camera capture, 9:16 WebP processing, explicit confirmation, and temp-file cleanup. Laravel owns geofence decisions, final watermark, and R2 storage.
+- Attendance history detail is a modal that shows the server AttendanceResource/photo only. It renders the scoped GET cache when available and syncs `GET /employee/attendances/{attendance}` each time it opens.
+- Successful POST invalidates today's attendance and history GET providers used by Presensi and Home. An uncertain result requires a server GET before any manual retry; no check-out or offline queue is implemented.
+- Automated verification passed: full `flutter test --no-pub --concurrency=1` (290 tests), `flutter analyze --no-pub` (no issues), format check (21 related Dart files, 0 changed), `git diff --check`, and Android debug APK build. TECNO LJ7 Android 16 camera/GPS click-through remains unverified because the device is not connected. Cashier Workspace remains not started pending review/approval.
+
 ## Stage 5.3 — Employee Offline Handling & Finalization (2026-11-30)
 
 - Hardened `GetResponseCacheRepository` with in-flight request deduplication (`_inFlight`) and monotonic `_requestSequence` so concurrent calls share one future and older responses cannot overwrite newer cache entries. Cache fallback remains strictly limited to `NetworkException` and `TimeoutException`; HTTP 401/403 and server errors are never converted to cache success.

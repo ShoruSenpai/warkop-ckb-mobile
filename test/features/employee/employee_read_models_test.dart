@@ -31,7 +31,13 @@ void main() {
       'attendance_type': 'regular',
       'status': 'present',
       'latitude': '-6.2',
+      'longitude': '106.81',
       'selfie_image_url': 'https://example.test/private-image',
+      'is_verified_by_admin': true,
+      'employee': {
+        'employee_code': 'CK-2024-018',
+        'full_name': 'Demo Karyawan',
+      },
     });
 
     expect(attendance.id, 21);
@@ -40,6 +46,12 @@ void main() {
     expect(attendance.clockOut, isNull);
     expect(attendance.attendanceType, 'regular');
     expect(attendance.status, 'present');
+    expect(attendance.latitude, '-6.2');
+    expect(attendance.longitude, '106.81');
+    expect(attendance.selfieImageUrl, 'https://example.test/private-image');
+    expect(attendance.isVerifiedByAdmin, isTrue);
+    expect(attendance.employeeCode, 'CK-2024-018');
+    expect(attendance.employeeFullName, 'Demo Karyawan');
     expect(attendance.toString(), isNot(contains('private-image')));
   });
 }

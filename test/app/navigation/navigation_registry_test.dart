@@ -61,7 +61,7 @@ void main() {
           (route) => route.location == '/employee/preview-detail',
         );
 
-        expect(routes, hasLength(6));
+        expect(routes, hasLength(7));
         expect(
           routes
               .singleWhere(
@@ -73,6 +73,11 @@ void main() {
         );
         expect(detail.useWorkspaceShell, isFalse);
         expect(detail.navigation.isVisible, isFalse);
+        final checkIn = routes.singleWhere(
+          (route) => route.location == '/employee/attendance/check-in',
+        );
+        expect(checkIn.useWorkspaceShell, isTrue);
+        expect(checkIn.navigation.isVisible, isFalse);
         expect(
           NavigationRegistry.visibleFor(WorkspaceRole.employee)
               .map((item) => item.location),

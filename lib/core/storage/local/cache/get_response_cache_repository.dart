@@ -32,6 +32,27 @@ class GetResponseCacheRepository {
   final Map<String, Future<CachedGetResponse>> _inFlight = {};
   final Map<String, int> _requestSequence = {};
 
+  Future<CachedGetResponse?> getCached({
+    required String ownerUserId,
+    required String requestKey,
+  }) async {
+    final owner = ownerUserId.trim();
+    if (owner.isEmpty) {
+      throw ArgumentError.value(ownerUserId, 'ownerUserId');
+    }
+    if (!requestKey.startsWith('GET:') || requestKey.length <= 4) {
+      throw ArgumentError.value(requestKey, 'requestKey');
+    }
+
+    final entry = await _dao.get(ownerUserId: owner, requestKey: requestKey);
+    if (entry == null) return null;
+    return CachedGetResponse(
+      payload: entry.payload,
+      source: CachedGetSource.cache,
+      cachedAt: entry.cachedAt,
+    );
+  }
+
   Future<CachedGetResponse> get({
     required String ownerUserId,
     required String requestKey,

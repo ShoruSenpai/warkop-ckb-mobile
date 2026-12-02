@@ -32,18 +32,39 @@ final class EmployeeAttendanceReadModel {
     this.clockOut,
     this.attendanceType,
     this.status,
+    this.latitude,
+    this.longitude,
+    this.selfieImageUrl,
+    this.isVerifiedByAdmin,
+    this.employeeCode,
+    this.employeeFullName,
   });
 
   factory EmployeeAttendanceReadModel.fromResource(
     Map<String, Object?> resource,
-  ) => EmployeeAttendanceReadModel(
-    id: _integer(resource['id']),
-    attendanceDate: _string(resource['attendance_date']),
-    clockIn: _string(resource['clock_in']),
-    clockOut: _string(resource['clock_out']),
-    attendanceType: _string(resource['attendance_type']),
-    status: _string(resource['status']),
-  );
+  ) {
+    final employee = resource['employee'];
+    final employeeResource =
+        employee is Map && employee.keys.every((key) => key is String)
+        ? Map<String, Object?>.from(employee)
+        : const <String, Object?>{};
+    return EmployeeAttendanceReadModel(
+      id: _integer(resource['id']),
+      attendanceDate: _string(resource['attendance_date']),
+      clockIn: _string(resource['clock_in']),
+      clockOut: _string(resource['clock_out']),
+      attendanceType: _string(resource['attendance_type']),
+      status: _string(resource['status']),
+      latitude: _string(resource['latitude']),
+      longitude: _string(resource['longitude']),
+      selfieImageUrl: _string(resource['selfie_image_url']),
+      isVerifiedByAdmin: resource['is_verified_by_admin'] is bool
+          ? resource['is_verified_by_admin'] as bool
+          : null,
+      employeeCode: _string(employeeResource['employee_code']),
+      employeeFullName: _string(employeeResource['full_name']),
+    );
+  }
 
   final int? id;
   final String? attendanceDate;
@@ -51,6 +72,12 @@ final class EmployeeAttendanceReadModel {
   final String? clockOut;
   final String? attendanceType;
   final String? status;
+  final String? latitude;
+  final String? longitude;
+  final String? selfieImageUrl;
+  final bool? isVerifiedByAdmin;
+  final String? employeeCode;
+  final String? employeeFullName;
 }
 
 int? _integer(Object? value) => switch (value) {

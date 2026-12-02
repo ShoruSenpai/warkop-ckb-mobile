@@ -56,3 +56,29 @@ final employeeAttendanceHistoryReadProvider = FutureProvider.autoDispose
           .getAttendances(ownerUserId: ownerId, perPage: 15),
       retry: (_, _) => null,
     );
+
+final employeeAttendanceDetailReadProvider = FutureProvider.autoDispose
+    .family<
+      EmployeeReadResult<Map<String, Object?>>,
+      ({String ownerId, int attendanceId})
+    >((ref, request) {
+      return ref
+          .watch(employeeReadRepositoryProvider)
+          .getAttendance(
+            ownerUserId: request.ownerId,
+            attendanceId: request.attendanceId,
+          );
+    }, retry: (_, _) => null);
+
+final employeeAttendanceDetailCachedReadProvider = FutureProvider.autoDispose
+    .family<
+      EmployeeReadResult<Map<String, Object?>>?,
+      ({String ownerId, int attendanceId})
+    >((ref, request) {
+      return ref
+          .watch(employeeReadRepositoryProvider)
+          .getCachedAttendance(
+            ownerUserId: request.ownerId,
+            attendanceId: request.attendanceId,
+          );
+    }, retry: (_, _) => null);

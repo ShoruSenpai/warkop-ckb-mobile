@@ -98,6 +98,12 @@ abstract final class AppRouter {
           name: 'unsupported-access',
           builder: (context, state) => const UnsupportedAccessPage(),
         ),
+        GoRoute(
+          path: NavigationRegistry.employeeAttendanceCheckIn.location,
+          name: NavigationRegistry.employeeAttendanceCheckIn.name,
+          builder: (context, state) =>
+              NavigationRegistry.employeeAttendanceCheckIn.pageBuilder(context),
+        ),
         ShellRoute(
           builder: (context, state, child) {
             final resolution = workspaceResolver.resolveServerRole(
@@ -137,6 +143,7 @@ abstract final class AppRouter {
         for (final route in NavigationRegistry.employeeRoutes)
           if (!NavigationRegistry.employeePrimaryRoutes.contains(route) &&
               route != NavigationRegistry.employeeScheduleDetail &&
+              route != NavigationRegistry.employeeAttendanceCheckIn &&
               (!route.developmentOnly || kDebugMode))
             GoRoute(
               path: route.location,

@@ -5,6 +5,7 @@ import '../../features/foundation_preview/presentation/foundation_preview_page.d
 import '../../features/foundation_preview/presentation/responsive_design_preview_page.dart';
 import '../../features/cashier/presentation/cashier_standby_page.dart';
 import '../../features/employee/attendance/presentation/employee_attendance_page.dart';
+import '../../features/employee/attendance/presentation/employee_attendance_check_in_page.dart';
 import '../../features/employee/home/presentation/employee_home_page.dart';
 import '../../features/employee/profile/presentation/employee_profile_page.dart';
 import '../../features/employee/schedule/presentation/employee_schedule_detail_page.dart';
@@ -32,6 +33,7 @@ abstract final class NavigationRegistry {
       location: '/employee/attendance',
       label: 'Presensi',
       icon: FontAwesomeIcons.clipboardCheck,
+      selectedIcon: FontAwesomeIcons.camera,
       order: 1,
       workspace: WorkspaceRole.employee,
     ),
@@ -61,6 +63,19 @@ abstract final class NavigationRegistry {
       isVisible: false,
     ),
     pageBuilder: _employeeScheduleDetail,
+  );
+
+  static const employeeAttendanceCheckIn = WorkspaceRouteDefinition(
+    name: 'employee-attendance-check-in',
+    navigation: NavigationItem(
+      location: '/employee/attendance/check-in',
+      label: 'Check-in',
+      icon: FontAwesomeIcons.camera,
+      order: 4,
+      workspace: WorkspaceRole.employee,
+      isVisible: false,
+    ),
+    pageBuilder: _employeeAttendanceCheckIn,
   );
 
   static const previewHiddenItem = WorkspaceRouteDefinition(
@@ -135,6 +150,7 @@ abstract final class NavigationRegistry {
     employeeAttendance,
     employeeProfile,
     employeeScheduleDetail,
+    employeeAttendanceCheckIn,
     previewHiddenItem,
     responsiveDesignPreview,
   ];
@@ -178,6 +194,9 @@ abstract final class NavigationRegistry {
 
   static Widget _employeeScheduleDetail(BuildContext context) =>
       const EmployeeScheduleDetailPage();
+
+  static Widget _employeeAttendanceCheckIn(BuildContext context) =>
+      const EmployeeAttendanceCheckInPage();
 
   static Widget _employeeDetailPreview(BuildContext context) {
     return const FoundationPreviewPage(sectionTitle: 'Detail preview');

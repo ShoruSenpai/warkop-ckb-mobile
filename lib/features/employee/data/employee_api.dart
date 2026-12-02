@@ -111,6 +111,7 @@ class EmployeeApi {
       'selfie_image': await MultipartFile.fromFile(
         file.path,
         filename: file.uri.pathSegments.last,
+        contentType: DioMediaType('image', 'webp'),
       ),
       'latitude': latitude,
       'longitude': longitude,

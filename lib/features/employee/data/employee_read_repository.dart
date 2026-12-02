@@ -119,6 +119,22 @@ class EmployeeReadRepository {
     fetch: () => api.getAttendance(attendanceId, cancelToken: cancelToken),
   );
 
+  Future<EmployeeReadResult<Map<String, Object?>>?> getCachedAttendance({
+    required String ownerUserId,
+    required int attendanceId,
+  }) async {
+    final result = await cache.getCached(
+      ownerUserId: ownerUserId,
+      requestKey: 'GET:/employee/attendances/$attendanceId',
+    );
+    if (result == null) return null;
+    return EmployeeReadResult(
+      data: _asMap(result.payload),
+      source: result.source,
+      cachedAt: result.cachedAt,
+    );
+  }
+
   Future<EmployeeReadResult<Map<String, Object?>>> _getMap({
     required String ownerUserId,
     required String requestKey,
