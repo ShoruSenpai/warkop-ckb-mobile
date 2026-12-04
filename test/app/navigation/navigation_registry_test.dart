@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:warkop_ckb_mobile/app/navigation/navigation_registry.dart';
 import 'package:warkop_ckb_mobile/app/workspace/workspace_role.dart';
+import 'package:warkop_ckb_mobile/shared/icons/app_icons.dart';
 
 void main() {
   group('workspace navigation registry', () {
@@ -40,16 +42,21 @@ void main() {
     });
 
     test(
-      'Cashier registry owns Standby route without operational navigation',
+      'Cashier registry owns Standby and POS routes without visible navigation',
       () {
         final routes = NavigationRegistry.routesFor(WorkspaceRole.cashier);
 
-        expect(routes.map((route) => route.location), ['/cashier/standby']);
-        expect(routes.single.name, 'cashier-standby');
-        expect(routes.single.useWorkspaceShell, isTrue);
-        expect(routes.single.navigation.isVisible, isFalse);
+        expect(routes.map((route) => route.location), [
+          '/cashier/standby',
+          '/cashier/pos',
+          '/cashier/printer',
+        ]);
+        expect(routes.first.name, 'cashier-standby');
+        expect(routes[1].name, 'cashier-pos');
+        expect(routes.last.name, 'cashier-printer');
+        expect(routes.every((route) => route.useWorkspaceShell), isTrue);
+        expect(routes.every((route) => !route.navigation.isVisible), isTrue);
         expect(NavigationRegistry.visibleFor(WorkspaceRole.cashier), isEmpty);
-        expect(routes.any((route) => route.location.contains('/pos')), isFalse);
       },
     );
 
@@ -94,6 +101,18 @@ void main() {
       ]);
 
       expect(items.map((item) => item.label), ['Home', 'Profile']);
+    });
+
+    test('employee primary navigation uses regular inactive and solid active FontAwesome icons', () {
+      final items = NavigationRegistry.visibleFor(WorkspaceRole.employee);
+      expect(items[0].icon, FontAwesomeIcons.house);
+      expect(items[0].selectedIcon, FontAwesomeIcons.solidHouse);
+      expect(items[1].icon, FontAwesomeIcons.camera);
+      expect(items[1].selectedIcon, FontAwesomeIcons.solidCamera);
+      expect(items[2].icon, FontAwesomeIcons.user);
+      expect(items[2].selectedIcon, FontAwesomeIcons.solidUser);
+      expect(AppIcons.navAttendance, FontAwesomeIcons.camera);
+      expect(AppIcons.navAttendanceActive, FontAwesomeIcons.solidCamera);
     });
   });
 }

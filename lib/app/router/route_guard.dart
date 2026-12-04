@@ -14,6 +14,7 @@ String? routeGuardRedirect({
   required String location,
   bool isLoading = false,
   DateTime? now,
+  bool? hasActiveCashierShift,
 }) {
   if (isLoading || session == null) {
     return location == sessionLoadingLocation ? null : sessionLoadingLocation;
@@ -56,7 +57,10 @@ String? routeGuardRedirect({
   };
   final landing = switch (configuration?.type) {
     WorkspaceType.employeeStyle => configuration!.landingRoute,
-    WorkspaceType.cashier => configuration!.landingRoute,
+    WorkspaceType.cashier =>
+      hasActiveCashierShift == true
+          ? cashierPosRoute
+          : configuration!.landingRoute,
     null => null,
   };
   if (landing == null) {
@@ -76,6 +80,17 @@ String? routeGuardRedirect({
   if (location == landing) return null;
   if (location.startsWith(configuration!.routePrefix)) {
     if (configuration.type == WorkspaceType.employeeStyle) return null;
+    if (hasActiveCashierShift == true && location == cashierStandbyRoute) {
+      return cashierPosRoute;
+    }
+    if (hasActiveCashierShift != true && location == cashierPosRoute) {
+      return cashierStandbyRoute;
+    }
+    if (location == cashierStandbyRoute ||
+        location == cashierPrinterRoute ||
+        (hasActiveCashierShift == true && location == cashierPosRoute)) {
+      return null;
+    }
     return landing;
   }
   if (location.startsWith('/employee/') ||

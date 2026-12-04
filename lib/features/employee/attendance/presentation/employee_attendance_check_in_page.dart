@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:permission_handler/permission_handler.dart' as permissions;
 
+import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/theme/app_radius.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../data/employee_attendance_services.dart';
@@ -80,7 +81,7 @@ class _EmployeeAttendanceCheckInPageState
               : IconButton(
                   tooltip: 'Kembali ke Presensi',
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const FaIcon(AppIcons.back, size: 18),
                 ),
         ),
         body: SafeArea(
@@ -261,8 +262,8 @@ class _EmployeeAttendanceCheckInPageState
   ) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      Icon(
-        Icons.sync_problem,
+      FaIcon(
+        AppIcons.warning,
         size: 42,
         color: Theme.of(context).colorScheme.error,
       ),
@@ -288,8 +289,8 @@ class _EmployeeAttendanceCheckInPageState
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(
-          Icons.check_circle,
+        FaIcon(
+          AppIcons.solidCircleCheck,
           size: 56,
           color: Theme.of(context).colorScheme.primary,
         ),
@@ -335,8 +336,8 @@ class _EmployeeAttendanceCheckInPageState
   ) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      Icon(
-        Icons.location_off,
+      FaIcon(
+        AppIcons.locationOff,
         size: 42,
         color: Theme.of(context).colorScheme.error,
       ),

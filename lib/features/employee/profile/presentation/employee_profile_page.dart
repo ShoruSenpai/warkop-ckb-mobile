@@ -6,6 +6,8 @@ import '../../../../app/responsive/device_classification.dart';
 import '../../../../app/responsive/responsive_builder.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/network/providers/network_providers.dart';
+import '../../../../shared/icons/app_icons.dart';
+import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_dialog.dart';
 import '../../../../shared/widgets/app_error_view.dart';
@@ -34,7 +36,7 @@ class EmployeeProfilePage extends ConsumerWidget {
         : EmployeeProfileViewData.fromResource(profile.value!.data);
 
     return EmployeePullToRefresh(
-      onRefresh: () => _refreshProfile(ref, ownerId),
+      onRefresh: () => refreshAllEmployeeData(ref, ownerId),
       child: ListView(
         padding: EdgeInsets.zero,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -49,7 +51,7 @@ class EmployeeProfilePage extends ConsumerWidget {
                 inverse: true,
               ),
               pill: const EmployeeHeaderPill(
-                icon: FontAwesomeIcons.idCard,
+                icon: AppIcons.idCard,
                 label: 'Data pegawai dan akun',
               ),
             ),
@@ -93,7 +95,8 @@ class _ProfileLogoutSection extends ConsumerWidget {
 
     return EmployeeSectionCard(
       title: 'Sesi akun',
-      icon: FontAwesomeIcons.rightFromBracket,
+      icon: AppIcons.logout,
+      accentColor: AppColors.error,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -264,14 +267,3 @@ class _ProfileGroup extends StatelessWidget {
 String _safeMessage(Object error) => error is AppException
     ? error.userMessage
     : 'Data profil belum dapat dimuat.';
-
-Future<void> _refreshProfile(WidgetRef ref, String ownerId) async {
-  final refreshedProfile = ref.refresh(
-    employeeProfileReadProvider(ownerId).future,
-  );
-  try {
-    await refreshedProfile;
-  } on Object {
-    // The provider retains the request error for its existing error state.
-  }
-}

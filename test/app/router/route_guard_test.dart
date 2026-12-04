@@ -156,6 +156,22 @@ void main() {
         routeGuardRedirect(session: session, location: '/cashier/pos'),
         '/cashier/standby',
       );
+      expect(
+        routeGuardRedirect(
+          session: session,
+          location: '/cashier/pos',
+          hasActiveCashierShift: true,
+        ),
+        isNull,
+      );
+      expect(
+        routeGuardRedirect(
+          session: session,
+          location: '/cashier/standby',
+          hasActiveCashierShift: true,
+        ),
+        '/cashier/pos',
+      );
     });
 
     test('sends unknown or missing roles to unsupported access', () {

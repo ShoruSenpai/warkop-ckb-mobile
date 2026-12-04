@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_error_view.dart';
@@ -43,7 +45,7 @@ class EmployeeScheduleDetailPage extends ConsumerWidget {
               IconButton(
                 tooltip: 'Kembali',
                 onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back),
+                icon: const FaIcon(AppIcons.back, size: 18),
               ),
               Expanded(
                 child: Text(

@@ -35,6 +35,30 @@
 
 - Standby, input PIN karyawan, dashboard POS, dan navigasi kasir.
 
+Stage 6.0 — API Contract Audit
+Langkah pertama
+
+Audit ulang kontrak Laravel, pastikan endpoint yang sudah kamu siapkan terbaca dan terverifikasi. Tidak ada implementasi.
+
+Stage 6.1 — Terminal & Shift
+
+Terminal authorization, logout dengan verifikasi Owner/Admin, Standby, PIN pegawai, start shift, dan close shift.
+
+Stage 6.2 — Online Ordering POS
+Prioritas utama
+
+Katalog, kategori, varian, diskon, keranjang, review pesanan, pembayaran, konfirmasi, dan penyimpanan transaksi ke Laravel.
+
+Stage 6.3 — Thermal Printer
+Prioritas kedua
+
+Koneksi Algoo AT-58XA, konfigurasi kertas, ESC/POS, cetak struk, cetak ulang, status printer, dan pilihan tanpa printer.
+
+Stage 6.4 — Offline Order & Manual Sync
+Dikerjakan terakhir
+
+SQLite order snapshot, pending orders, riwayat lokal, idempotency untuk sync, dan sinkronisasi manual setelah internet tersedia.
+
 ## Tahap 7 — Data & Offline
 
 - Cache, draft, local database, dan synchronization.

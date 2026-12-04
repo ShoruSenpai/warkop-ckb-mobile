@@ -130,6 +130,12 @@ void main() {
           employeeTodayAttendanceReadProvider.overrideWith(
             (ref, owner) => result('today', const <Map<String, Object?>>[]),
           ),
+          employeeAttendanceHistoryReadProvider.overrideWith(
+            (ref, owner) => result(
+              'history',
+              const EmployeeApiPage(data: [], links: {}, meta: {}),
+            ),
+          ),
         ],
         child: const MaterialApp(home: EmployeeHomePage()),
       ),
@@ -138,11 +144,11 @@ void main() {
 
     await _pullFromTop(tester);
 
-    expect(attempts, {'profile': 2, 'schedule': 2, 'today': 2});
+    expect(attempts, {'profile': 2, 'schedule': 2, 'today': 2, 'history': 1});
   });
 
   testWidgets(
-    'Presensi refresh reloads today and history when pulled from the top',
+    'Presensi refresh reloads all Employee data when pulled from the top',
     (tester) async {
       final attempts = <String, int>{};
       Future<EmployeeReadResult<T>> result<T>(String key, T data) async {
@@ -158,6 +164,12 @@ void main() {
         ProviderScope(
           overrides: [
             employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+            employeeProfileReadProvider.overrideWith(
+              (ref, owner) => result('profile', _profileResultData),
+            ),
+            employeeTodayScheduleReadProvider.overrideWith(
+              (ref, owner) => result('schedule', const <Map<String, Object?>>[]),
+            ),
             employeeTodayAttendanceReadProvider.overrideWith(
               (ref, owner) => result('today', const <Map<String, Object?>>[]),
             ),
@@ -175,22 +187,47 @@ void main() {
 
       await _pullFromTop(tester);
 
-      expect(attempts, {'today': 2, 'history': 2});
+      expect(attempts, {
+        'profile': 1,
+        'schedule': 2,
+        'today': 2,
+        'history': 2,
+      });
     },
   );
 
-  testWidgets('Profile refresh reloads its GET when pulled from the top', (
+  testWidgets('Profile refresh reloads all Employee data when pulled from the top', (
     tester,
   ) async {
-    var attempts = 0;
+    final attempts = <String, int>{};
+    Future<EmployeeReadResult<T>> result<T>(String key, T data) async {
+      attempts.update(key, (value) => value + 1, ifAbsent: () => 1);
+      return EmployeeReadResult(
+        data: data,
+        source: CachedGetSource.network,
+        cachedAt: DateTime(2026, 11, 29),
+      );
+    }
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           employeeReadOwnerProvider.overrideWithValue('server-user-1'),
-          employeeProfileReadProvider.overrideWith((ref, owner) async {
-            attempts++;
-            return _profileResult(DateTime(2026, 11, 29));
-          }),
+          employeeProfileReadProvider.overrideWith(
+            (ref, owner) => result('profile', _profileResultData),
+          ),
+          employeeTodayScheduleReadProvider.overrideWith(
+            (ref, owner) => result('schedule', const <Map<String, Object?>>[]),
+          ),
+          employeeTodayAttendanceReadProvider.overrideWith(
+            (ref, owner) => result('today', const <Map<String, Object?>>[]),
+          ),
+          employeeAttendanceHistoryReadProvider.overrideWith(
+            (ref, owner) => result(
+              'history',
+              const EmployeeApiPage(data: [], links: {}, meta: {}),
+            ),
+          ),
         ],
         child: const MaterialApp(home: EmployeeProfilePage()),
       ),
@@ -199,7 +236,7 @@ void main() {
 
     await _pullFromTop(tester);
 
-    expect(attempts, 2);
+    expect(attempts, {'profile': 2, 'schedule': 1, 'today': 1, 'history': 1});
   });
 
   testWidgets(
@@ -316,7 +353,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Presensi'), findsOneWidget);
+        expect(find.text('Presensi'), findsWidgets);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(

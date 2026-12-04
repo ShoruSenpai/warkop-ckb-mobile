@@ -7,6 +7,8 @@ const employeeWorkspaceLandingRoute = '/employee/home';
 const adminWorkspaceLandingRoute = '/admin/home';
 const ownerWorkspaceLandingRoute = '/owner/home';
 const cashierStandbyRoute = '/cashier/standby';
+const cashierPosRoute = '/cashier/pos';
+const cashierPrinterRoute = '/cashier/printer';
 
 enum WorkspaceFeature { home, attendance, profile, cashierStandby }
 

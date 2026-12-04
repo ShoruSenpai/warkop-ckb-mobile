@@ -7,6 +7,7 @@ import '../../../../app/responsive/device_classification.dart';
 import '../../../../app/responsive/responsive_builder.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/network/providers/network_providers.dart';
+import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
@@ -44,7 +45,7 @@ class EmployeeHomePage extends ConsumerWidget {
     );
 
     return EmployeePullToRefresh(
-      onRefresh: () => _refreshHome(ref, ownerId),
+      onRefresh: () => refreshAllEmployeeData(ref, ownerId),
       child: ListView(
         padding: EdgeInsets.zero,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -70,8 +71,9 @@ class EmployeeHomePage extends ConsumerWidget {
                     final attendancePanel =
                         _ReadPanel<List<Map<String, Object?>>>(
                           title: 'Presensi hari ini',
-                          icon: FontAwesomeIcons.userClock,
+                          icon: AppIcons.userClock,
                           highlighted: true,
+                          accentColor: AppColors.brandBlue,
                           state: attendances,
                           onRetry: () => ref.invalidate(
                             employeeTodayAttendanceReadProvider(ownerId),
@@ -90,7 +92,8 @@ class EmployeeHomePage extends ConsumerWidget {
                     final schedulePanel =
                         _ReadPanel<List<Map<String, Object?>>>(
                           title: 'Jadwal hari ini',
-                          icon: FontAwesomeIcons.calendarDay,
+                          icon: AppIcons.calendarDay,
+                          accentColor: const Color(0xFF0D9488),
                           state: schedules,
                           onRetry: () => ref.invalidate(
                             employeeTodayScheduleReadProvider(ownerId),
@@ -161,7 +164,7 @@ class _HomeHeading extends StatelessWidget {
       ),
       pill: profile?.position != null
           ? EmployeeHeaderPill(
-              icon: FontAwesomeIcons.briefcase,
+              icon: AppIcons.briefcase,
               label: profile!.position!,
             )
           : null,
@@ -242,6 +245,7 @@ class _ReadPanel<T> extends StatelessWidget {
     required this.content,
     this.emptyContent,
     this.highlighted = false,
+    this.accentColor,
   });
 
   final String title;
@@ -253,6 +257,7 @@ class _ReadPanel<T> extends StatelessWidget {
   final Widget Function(T data) content;
   final Widget? emptyContent;
   final bool highlighted;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -282,6 +287,7 @@ class _ReadPanel<T> extends StatelessWidget {
       title: title,
       icon: icon,
       highlighted: highlighted,
+      accentColor: accentColor,
       child: body,
     );
   }
@@ -399,7 +405,7 @@ class _ScheduleDetailButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        icon: const FaIcon(FontAwesomeIcons.arrowUpRightFromSquare, size: 14),
+        icon: const FaIcon(AppIcons.externalLink, size: 14),
         label: const Text('Lihat detail jadwal'),
       ),
     );
@@ -535,15 +541,3 @@ String _shortTodayLabel() {
 
 String _safeMessage(Object error) =>
     error is AppException ? error.userMessage : 'Data belum dapat dimuat.';
-
-Future<void> _refreshHome(WidgetRef ref, String ownerId) async {
-  try {
-    await Future.wait<Object?>([
-      ref.refresh(employeeProfileReadProvider(ownerId).future),
-      ref.refresh(employeeTodayScheduleReadProvider(ownerId).future),
-      ref.refresh(employeeTodayAttendanceReadProvider(ownerId).future),
-    ]);
-  } on Object {
-    // The providers retain the request error for their existing error states.
-  }
-}

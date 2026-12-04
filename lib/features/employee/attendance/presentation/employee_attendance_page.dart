@@ -9,6 +9,8 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../../core/network/providers/network_providers.dart';
 import '../../../../core/session/session_manager.dart';
 import '../../../../core/session/session_state.dart';
+import '../../../../shared/icons/app_icons.dart';
+import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_radius.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_error_view.dart';
@@ -38,13 +40,16 @@ class EmployeeAttendancePage extends ConsumerWidget {
 
     final today = ref.watch(employeeTodayAttendanceReadProvider(ownerId));
     final schedules = ref.watch(employeeTodayScheduleReadProvider(ownerId));
+    final tomorrowSchedules = ref.watch(
+      employeeTomorrowScheduleReadProvider(ownerId),
+    );
     final serverTime = ref.watch(serverTimeProvider);
     final history = ref.watch(employeeAttendanceHistoryReadProvider(ownerId));
     final result = history.value;
     final colors = Theme.of(context).colorScheme;
 
     return EmployeePullToRefresh(
-      onRefresh: () => _refreshAttendance(ref, ownerId),
+      onRefresh: () => refreshAllEmployeeData(ref, ownerId),
       child: ListView(
         padding: EdgeInsets.zero,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -62,7 +67,7 @@ class EmployeeAttendancePage extends ConsumerWidget {
                 ),
                 child: Center(
                   child: FaIcon(
-                    FontAwesomeIcons.clipboardCheck,
+                    AppIcons.clipboardCheck,
                     size: 20,
                     color: colors.onPrimary,
                   ),
@@ -79,8 +84,9 @@ class EmployeeAttendancePage extends ConsumerWidget {
                       );
                 final todayCard = EmployeeSectionCard(
                   title: 'Status hari ini',
-                  icon: FontAwesomeIcons.clock,
+                  icon: AppIcons.clock,
                   highlighted: true,
+                  accentColor: AppColors.brandBlue,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -88,34 +94,57 @@ class EmployeeAttendancePage extends ConsumerWidget {
                         EmployeeScheduleStatusCard(availability: availability),
                         const SizedBox(height: AppSpacing.x4),
                       ],
-                      _todayContent(context, ref, ownerId, today),
+                      _presenceSummaryContent(
+                        context,
+                        ref,
+                        ownerId,
+                        today: today,
+                        history: history,
+                        tomorrowSchedules: tomorrowSchedules,
+                        nowUtc: serverTime,
+                      ),
                       const SizedBox(height: AppSpacing.x4),
                       Builder(
                         builder: (context) {
-                          final attendanceResult = today.value;
+                          final hasAttendanceForCurrent =
+                              today.value != null &&
+                              availability.hasAttendanceForCurrent(
+                                today.value!.data,
+                              );
                           final canCheckIn =
                               schedules.value != null &&
                               !schedules.value!.isOffline &&
                               today.value != null &&
                               !today.value!.isOffline &&
-                              today.value!.data.isEmpty &&
-                              availability.current != null;
+                              availability.current != null &&
+                              !hasAttendanceForCurrent;
                           return OutlinedButton.icon(
                             onPressed: canCheckIn
                                 ? () => _startCheckIn(context, ref, ownerId)
                                 : null,
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(48),
+                              backgroundColor: canCheckIn
+                                  ? AppColors.brandBlue
+                                  : null,
+                              foregroundColor: canCheckIn
+                                  ? colors.onPrimary
+                                  : colors.onSurfaceVariant,
+                              side: BorderSide(
+                                color: canCheckIn
+                                    ? AppColors.brandBlue
+                                    : colors.outline,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                             icon: const FaIcon(
-                              FontAwesomeIcons.clock,
+                              AppIcons.checkIn,
                               size: 15,
                             ),
                             label: Text(
-                              attendanceResult?.data.isNotEmpty == true
+                              hasAttendanceForCurrent
                                   ? 'Presensi Hari Ini Tercatat'
                                   : 'Mulai Presensi Hari Ini',
                             ),
@@ -145,7 +174,11 @@ class EmployeeAttendancePage extends ConsumerWidget {
                         EmployeeCachedDataNotice(cachedAt: result.cachedAt),
                         const SizedBox(height: AppSpacing.x4),
                       ],
-                      _HistoryList(page: result.data, ownerId: ownerId),
+                      _HistoryList(
+                        page: result.data,
+                        ownerId: ownerId,
+                        nowUtc: serverTime,
+                      ),
                     ] else if (history.hasError) ...[
                       AppErrorView(
                         message: _safeMessage(history.error ?? Exception()),
@@ -226,10 +259,15 @@ class _HistorySectionHeader extends StatelessWidget {
 }
 
 class _HistoryList extends StatelessWidget {
-  const _HistoryList({required this.page, required this.ownerId});
+  const _HistoryList({
+    required this.page,
+    required this.ownerId,
+    this.nowUtc,
+  });
 
   final EmployeeApiPage page;
   final String ownerId;
+  final DateTime? nowUtc;
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +282,7 @@ class _HistoryList extends StatelessWidget {
           if (item != page.data.first) const SizedBox(height: AppSpacing.x3),
           _AttendanceRecord(
             item: EmployeeAttendanceReadModel.fromResource(item),
+            nowUtc: nowUtc,
             onTap: item['id'] is int || int.tryParse('${item['id']}') != null
                 ? () => showDialog<void>(
                     context: context,
@@ -260,67 +299,216 @@ class _HistoryList extends StatelessWidget {
   }
 }
 
-Widget _todayContent(
+Widget _presenceSummaryContent(
   BuildContext context,
   WidgetRef ref,
-  String ownerId,
-  AsyncValue<EmployeeReadResult<List<Map<String, Object?>>>> today,
-) {
-  if (today.value case final result?) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (result.isOffline) ...[
-          EmployeeCachedDataNotice(cachedAt: result.cachedAt),
-          const SizedBox(height: AppSpacing.x3),
-        ],
-        if (result.data.isEmpty)
-          const _EmptyTodayAttendance()
-        else
-          for (final item in result.data)
-            _AttendanceRecord(
-              item: EmployeeAttendanceReadModel.fromResource(item),
-              embedded: true,
-            ),
-      ],
-    );
-  }
-  if (today.hasError) {
+  String ownerId, {
+  required AsyncValue<EmployeeReadResult<List<Map<String, Object?>>>> today,
+  required AsyncValue<EmployeeReadResult<EmployeeApiPage>> history,
+  required AsyncValue<EmployeeReadResult<EmployeeApiPage>> tomorrowSchedules,
+  DateTime? nowUtc,
+}) {
+  if (history.hasError && history.value == null) {
     return AppErrorView(
-      message: _safeMessage(today.error ?? Exception()),
-      onRetry: () =>
-          ref.invalidate(employeeTodayAttendanceReadProvider(ownerId)),
+      message: _safeMessage(history.error ?? Exception()),
+      onRetry: () => ref.invalidate(employeeAttendanceHistoryReadProvider(ownerId)),
     );
   }
-  return const LinearProgressIndicator();
-}
+  if (history.value == null && history.isLoading) {
+    return const LinearProgressIndicator();
+  }
 
-class _EmptyTodayAttendance extends StatelessWidget {
-  const _EmptyTodayAttendance();
+  final jakartaNow = (nowUtc ?? DateTime.now().toUtc()).toUtc().add(
+    const Duration(hours: 7),
+  );
+  final todayYmd =
+      '${jakartaNow.year.toString().padLeft(4, '0')}-'
+      '${jakartaNow.month.toString().padLeft(2, '0')}-'
+      '${jakartaNow.day.toString().padLeft(2, '0')}';
 
-  @override
-  Widget build(BuildContext context) => Column(
+  final historyItems = history.value?.data.data ?? const <Map<String, Object?>>[];
+  final todayItems = today.value?.data ?? const <Map<String, Object?>>[];
+
+  final previousResource = historyItems
+      .where((item) => item['attendance_date'] != todayYmd)
+      .cast<Map<String, Object?>?>()
+      .firstWhere((_) => true, orElse: () => null);
+
+  final todayResource = todayItems.isNotEmpty
+      ? todayItems.last
+      : historyItems
+            .where((item) => item['attendance_date'] == todayYmd)
+            .cast<Map<String, Object?>?>()
+            .firstWhere((_) => true, orElse: () => null);
+
+  final tomorrowResource = tomorrowSchedules.value?.data.data.isNotEmpty == true
+      ? tomorrowSchedules.value!.data.data.first
+      : null;
+
+  return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      EmployeeInsetBox(
-        child: Wrap(
-          spacing: AppSpacing.x6,
-          runSpacing: AppSpacing.x3,
-          children: const [
-            EmployeeInfoField(label: 'Tanggal', value: '—'),
-            EmployeeInfoField(label: 'Status', value: '—'),
-            EmployeeInfoField(label: 'Masuk', value: '—'),
-            EmployeeInfoField(label: 'Pulang', value: '—'),
-          ],
+      Row(
+        children: [
+          const FaIcon(AppIcons.history, size: 14, color: AppColors.brandBlue),
+          const SizedBox(width: AppSpacing.x2),
+          Expanded(
+            child: Text(
+              'Presensi',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.x3),
+      if (previousResource != null)
+        _AttendanceRecord(
+          item: EmployeeAttendanceReadModel.fromResource(previousResource),
+          embedded: true,
+          nowUtc: nowUtc,
+          onTap: _openDetailCallback(context, ownerId, previousResource['id']),
+        )
+      else
+        const _PresencePlaceholderCard(
+          badgeLabel: 'Sebelumnya',
+          message: 'Belum ada presensi sebelumnya.',
         ),
-      ),
       const SizedBox(height: AppSpacing.x2),
-      Text(
-        'Presensi belum tercatat hari ini.',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
+      if (todayResource != null)
+        _AttendanceRecord(
+          item: EmployeeAttendanceReadModel.fromResource(todayResource),
+          embedded: true,
+          nowUtc: nowUtc,
+          onTap: _openDetailCallback(context, ownerId, todayResource['id']),
+        )
+      else
+        const _PresencePlaceholderCard(
+          badgeLabel: 'Hari ini',
+          message: 'Tidak ada presensi hari ini',
+        ),
+      const SizedBox(height: AppSpacing.x2),
+      if (tomorrowResource != null)
+        _TomorrowScheduleCard(
+          schedule: EmployeeScheduleReadModel.fromResource(tomorrowResource),
+        )
+      else
+        const _PresencePlaceholderCard(
+          badgeLabel: 'Besok',
+          message: 'Tidak ada jadwal presensi besok.',
+        ),
     ],
   );
+}
+
+VoidCallback? _openDetailCallback(
+  BuildContext context,
+  String ownerId,
+  Object? rawId,
+) {
+  final id = rawId is int ? rawId : int.tryParse('$rawId');
+  if (id == null) return null;
+  return () => showDialog<void>(
+    context: context,
+    builder: (_) =>
+        EmployeeAttendanceDetailDialog(ownerId: ownerId, attendanceId: id),
+  );
+}
+
+class _PresencePlaceholderCard extends StatelessWidget {
+  const _PresencePlaceholderCard({
+    required this.badgeLabel,
+    required this.message,
+  });
+
+  final String badgeLabel;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.x3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          EmployeeRelativeDayBadge(label: badgeLabel),
+          const SizedBox(width: AppSpacing.x3),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TomorrowScheduleCard extends StatelessWidget {
+  const _TomorrowScheduleCard({required this.schedule});
+
+  final EmployeeScheduleReadModel schedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final start = (schedule.startTime ?? '').length >= 5
+        ? schedule.startTime!.substring(0, 5)
+        : '—';
+    final end = (schedule.endTime ?? '').length >= 5
+        ? schedule.endTime!.substring(0, 5)
+        : '—';
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.x3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  schedule.shiftName ?? 'Jadwal besok',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const EmployeeRelativeDayBadge(label: 'Besok'),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x2),
+          EmployeeInsetBox(
+            child: Wrap(
+              spacing: AppSpacing.x6,
+              runSpacing: AppSpacing.x2,
+              children: [
+                EmployeeInfoField(
+                  label: 'Tanggal',
+                  value: _formatDate(schedule.scheduleDate),
+                ),
+                EmployeeInfoField(
+                  label: 'Waktu',
+                  value: '$start - $end',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyAttendanceRecord extends StatelessWidget {
@@ -386,16 +574,22 @@ class _AttendanceRecord extends StatelessWidget {
   const _AttendanceRecord({
     required this.item,
     this.embedded = false,
+    this.nowUtc,
     this.onTap,
   });
 
   final EmployeeAttendanceReadModel item;
   final bool embedded;
+  final DateTime? nowUtc;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final relativeDay = formatRelativeAttendanceDay(
+      item.attendanceDate,
+      nowUtc: nowUtc,
+    );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -412,7 +606,7 @@ class _AttendanceRecord extends StatelessWidget {
                   height: 36,
                   child: Center(
                     child: FaIcon(
-                      FontAwesomeIcons.calendarCheck,
+                      AppIcons.calendarCheck,
                       size: 16,
                       color: colors.primary,
                     ),
@@ -429,7 +623,7 @@ class _AttendanceRecord extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            if (item.status != null) EmployeeStatusBadge(status: item.status!),
+            if (relativeDay != null) EmployeeRelativeDayBadge(label: relativeDay),
           ],
         ),
         if (item.clockIn != null ||
@@ -437,24 +631,36 @@ class _AttendanceRecord extends StatelessWidget {
             item.attendanceType != null) ...[
           const SizedBox(height: AppSpacing.x3),
           EmployeeInsetBox(
-            child: Wrap(
-              spacing: AppSpacing.x6,
-              runSpacing: AppSpacing.x3,
+            child: Row(
               children: [
-                if (item.clockIn != null)
-                  EmployeeInfoField(
-                    label: 'Masuk',
-                    value: _formatTime(item.clockIn),
+                Expanded(
+                  child: Wrap(
+                    spacing: AppSpacing.x6,
+                    runSpacing: AppSpacing.x3,
+                    children: [
+                      if (item.clockIn != null)
+                        EmployeeInfoField(
+                          label: 'Masuk',
+                          value: _formatTime(item.clockIn),
+                        ),
+                      if (item.clockOut != null)
+                        EmployeeInfoField(
+                          label: 'Pulang',
+                          value: _formatTime(item.clockOut),
+                        ),
+                      if (item.attendanceType != null)
+                        EmployeeInfoField(
+                          label: 'Jenis',
+                          value: item.attendanceType!,
+                        ),
+                    ],
                   ),
-                if (item.clockOut != null)
-                  EmployeeInfoField(
-                    label: 'Pulang',
-                    value: _formatTime(item.clockOut),
-                  ),
-                if (item.attendanceType != null)
-                  EmployeeInfoField(
-                    label: 'Jenis',
-                    value: item.attendanceType!,
+                ),
+                if (onTap != null)
+                  FaIcon(
+                    AppIcons.chevronRight,
+                    size: 13,
+                    color: colors.onSurfaceVariant,
                   ),
               ],
             ),
@@ -463,7 +669,25 @@ class _AttendanceRecord extends StatelessWidget {
       ],
     );
 
-    if (embedded) return body;
+    if (embedded) {
+      return Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.x3),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            child: body,
+          ),
+        ),
+      );
+    }
 
     return Material(
       color: Colors.transparent,
@@ -549,14 +773,3 @@ String _formatTime(Object? value) {
 String _safeMessage(Object error) => error is AppException
     ? error.userMessage
     : 'Riwayat presensi belum dapat dimuat.';
-
-Future<void> _refreshAttendance(WidgetRef ref, String ownerId) async {
-  try {
-    await Future.wait<Object?>([
-      ref.refresh(employeeTodayAttendanceReadProvider(ownerId).future),
-      ref.refresh(employeeAttendanceHistoryReadProvider(ownerId).future),
-    ]);
-  } on Object {
-    // The providers retain the request error for their existing error states.
-  }
-}

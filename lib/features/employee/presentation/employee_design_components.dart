@@ -286,6 +286,7 @@ class EmployeeSectionCard extends StatelessWidget {
     this.icon,
     this.trailing,
     this.highlighted = false,
+    this.accentColor,
     super.key,
   });
 
@@ -294,25 +295,30 @@ class EmployeeSectionCard extends StatelessWidget {
   final FaIconData? icon;
   final Widget? trailing;
   final bool highlighted;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final resolvedAccent = accentColor ?? colors.primary;
+    final resolvedBadgeBg = accentColor != null
+        ? resolvedAccent.withValues(alpha: 0.14)
+        : colors.secondaryContainer;
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
           color: highlighted
-              ? colors.primary.withValues(alpha: 0.18)
+              ? resolvedAccent.withValues(alpha: 0.24)
               : AppColors.line,
           width: highlighted ? 1.25 : 1.1,
         ),
         boxShadow: highlighted
             ? [
                 BoxShadow(
-                  color: AppColors.brandBlueDeep.withValues(alpha: 0.16),
+                  color: resolvedAccent.withValues(alpha: 0.14),
                   blurRadius: 28,
                   spreadRadius: 1,
                   offset: const Offset(0, 12),
@@ -341,7 +347,7 @@ class EmployeeSectionCard extends StatelessWidget {
                 if (icon != null) ...[
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.secondaryContainer,
+                      color: resolvedBadgeBg,
                       borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
                     child: SizedBox(
@@ -351,7 +357,7 @@ class EmployeeSectionCard extends StatelessWidget {
                         child: FaIcon(
                           icon,
                           size: 16,
-                          color: colors.primary,
+                          color: resolvedAccent,
                         ),
                       ),
                     ),
@@ -546,6 +552,79 @@ class EmployeeInfoField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Computes a human-readable Indonesian relative day label (`Hari ini`,
+/// `Kemarin`, `N hari lalu`) from an ISO `yyyy-MM-dd` attendance date string,
+/// evaluated in `Asia/Jakarta` (UTC+7).
+String? formatRelativeAttendanceDay(
+  String? attendanceDate, {
+  DateTime? nowUtc,
+}) {
+  if (attendanceDate == null) return null;
+  final parts = attendanceDate.trim().split('-');
+  if (parts.length != 3) return null;
+  final year = int.tryParse(parts[0]);
+  final month = int.tryParse(parts[1]);
+  final day = int.tryParse(parts[2]);
+  if (year == null || month == null || day == null) return null;
+
+  final jakartaNow = (nowUtc ?? DateTime.now().toUtc()).toUtc().add(
+    const Duration(hours: 7),
+  );
+  final todayDate = DateTime.utc(
+    jakartaNow.year,
+    jakartaNow.month,
+    jakartaNow.day,
+  );
+  final targetDate = DateTime.utc(year, month, day);
+  final diffDays = todayDate.difference(targetDate).inDays;
+
+  if (diffDays == 0) return 'Hari ini';
+  if (diffDays == 1) return 'Kemarin';
+  if (diffDays > 1) return '$diffDays hari lalu';
+  return null;
+}
+
+class EmployeeRelativeDayBadge extends StatelessWidget {
+  const EmployeeRelativeDayBadge({required this.label, super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color bg, Color fg) = switch (label) {
+      'Hari ini' => (
+        AppColors.statusLive.withValues(alpha: 0.14),
+        AppColors.statusSuccess,
+      ),
+      'Besok' => (const Color(0xFFE0F2FE), const Color(0xFF0369A1)),
+      'Kemarin' => (AppColors.softPrimary, AppColors.brandBlue),
+      _ => (const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+    };
+
+    return Semantics(
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.x3,
+          vertical: AppSpacing.x1 + 2,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: fg.withValues(alpha: 0.28)),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: fg,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
     );
   }
 }

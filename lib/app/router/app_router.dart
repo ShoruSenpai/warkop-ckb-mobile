@@ -10,6 +10,7 @@ import '../../core/session/local_session_policy.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/session/session_state.dart';
 import '../../features/auth/presentation/login_page.dart';
+import '../../features/cashier/presentation/cashier_providers.dart';
 import '../navigation/navigation_registry.dart';
 import '../navigation/workspace_shell.dart';
 import '../workspace/workspace_resolver.dart';
@@ -24,6 +25,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(networkConnectivityStatusProvider, (previous, next) {
     refresh.notify();
   });
+  ref.listen(cashierShiftActiveProvider, (previous, next) => refresh.notify());
   final router = AppRouter.create(
     readSession: () => ref.read(sessionManagerProvider),
     readIsOffline: () =>
@@ -36,6 +38,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         unawaited(ref.read(sessionManagerProvider.notifier).expireIfInactive()),
     refreshListenable: refresh,
     readNow: () => ref.read(sessionClockProvider)(),
+    readCashierShiftActive: () => ref.read(cashierShiftActiveProvider),
   );
   ref.onDispose(() {
     router.dispose();
@@ -51,6 +54,7 @@ abstract final class AppRouter {
     required void Function() onLocalExpiryCheck,
     required Listenable refreshListenable,
     DateTime Function()? readNow,
+    bool? Function()? readCashierShiftActive,
   }) {
     const workspaceResolver = WorkspaceResolver();
     final nowProvider = readNow ?? DateTime.now;
@@ -65,9 +69,7 @@ abstract final class AppRouter {
         if (session?.status == SessionStatus.authenticated &&
             session?.serverRole == 'employee' &&
             session?.localExpiresAt != null &&
-            !now.isBefore(
-              session!.localExpiresAt!.toUtc(),
-            )) {
+            !now.isBefore(session!.localExpiresAt!.toUtc())) {
           onLocalExpiryCheck();
         }
         return routeGuardRedirect(
@@ -75,6 +77,7 @@ abstract final class AppRouter {
           isLoading: sessionState.isLoading && !sessionState.hasValue,
           location: state.uri.path,
           now: now,
+          hasActiveCashierShift: readCashierShiftActive?.call(),
         );
       },
       routes: [

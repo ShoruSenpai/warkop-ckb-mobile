@@ -88,6 +88,10 @@ class NavigationRenderer extends StatelessWidget {
           for (final item in items)
             NavigationRailDestination(
               icon: FaIcon(item.icon),
+              selectedIcon: FaIcon(
+                item.selectedIcon ?? item.icon,
+                color: colors.primary,
+              ),
               label: Text(item.label),
             ),
         ],

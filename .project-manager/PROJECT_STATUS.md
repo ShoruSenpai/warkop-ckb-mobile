@@ -1,3 +1,10 @@
+## Stage 6.1B — Flutter Cashier Standby, PIN, Shift & Protected Logout (2026-12-03)
+
+- Implemented Cashier operational foundation against Laravel Stage 6.1A contracts (`GET /cashier/store-status`, `GET /cashier/shifts/current`, `POST /cashier/shifts/open`, `POST /cashier/shifts/close`, `POST /cashier/terminal/logout`) via `CashierApi`, `CashierReadRepository`, and Riverpod providers (`cashierStoreStatusProvider`, `cashierCurrentShiftProvider`, `cashierShiftActiveProvider`).
+- Updated `CashierStandbyPage` with responsive layout, store operational status, shift state, `Mulai Shift` gating (requires online + store open + standby), and `Logout Terminal`.
+- Added `CashierPinDialog` (PIN pad, no local PIN storage/logging, optional `starting_cash`, `AMBIGUOUS_SCHEDULE` selector, `429`/validation/network error mapping), `CashierPosPlaceholderPage` (active shift details + `Tutup Shift` confirmation returning to Standby without Cashier logout or outbox deletion), and `CashierTerminalLogoutDialog` (Owner/Admin verification without storing supervisor credentials/tokens, clearing Cashier session via `SessionManager.markUnauthenticatedAfterLogout()` without calling `/logout` or deleting cache/outbox).
+- Updated `NavigationRegistry`, `route_guard.dart`, and `app_router.dart` so `/cashier/standby` and `/cashier/pos` route according to `hasActiveCashierShift` while keeping Employee, Admin, and Owner guards intact.
+
 ## Stage 5.4 — Employee Attendance Check-in (2026-12-01)
 
 - Implemented the verified Laravel multipart check-in contract with the existing Dio/session stack: `POST /employee/attendances/check-in`, fields `selfie_image` (WebP), `latitude`, and `longitude`. Laravel does not accept accuracy; client GPS accuracy is shown but not sent.

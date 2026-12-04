@@ -14,6 +14,9 @@ import 'package:warkop_ckb_mobile/core/storage/local/cache/get_response_cache_re
 import 'package:warkop_ckb_mobile/core/storage/secure/secure_storage_provider.dart';
 import 'package:warkop_ckb_mobile/app/router/app_router.dart';
 import 'package:warkop_ckb_mobile/app/navigation/workspace_shell.dart';
+import 'package:warkop_ckb_mobile/features/cashier/data/cashier_models.dart';
+import 'package:warkop_ckb_mobile/features/cashier/data/cashier_read_repository.dart';
+import 'package:warkop_ckb_mobile/features/cashier/presentation/cashier_providers.dart';
 import 'package:warkop_ckb_mobile/features/employee/data/employee_read_repository.dart';
 import 'package:warkop_ckb_mobile/features/employee/data/employee_api.dart';
 import 'package:warkop_ckb_mobile/features/employee/presentation/employee_read_providers.dart';
@@ -286,6 +289,23 @@ ProviderContainer _roleContainer(String role) => ProviderContainer(
   overrides: [
     sessionManagerProvider.overrideWith(() => ResolvedSessionManager(role)),
     connectivitySourceProvider.overrideWithValue(_OfflineConnectivitySource()),
+    cashierStoreStatusProvider.overrideWith((ref, owner) async {
+      return CashierReadResult(
+        data: const StoreOperationStatus(
+          isOpen: true,
+          operationalStatus: 'open',
+        ),
+        source: CachedGetSource.network,
+        cachedAt: DateTime(2026, 12, 3),
+      );
+    }),
+    cashierCurrentShiftProvider.overrideWith((ref, owner) async {
+      return CashierReadResult(
+        data: const CashierShiftState(status: 'standby'),
+        source: CachedGetSource.network,
+        cachedAt: DateTime(2026, 12, 3),
+      );
+    }),
   ],
 );
 

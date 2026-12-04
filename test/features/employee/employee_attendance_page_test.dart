@@ -10,6 +10,7 @@ import 'package:warkop_ckb_mobile/features/employee/attendance/presentation/empl
 import 'package:warkop_ckb_mobile/core/storage/local/cache/get_response_cache_repository.dart';
 import 'package:warkop_ckb_mobile/features/employee/data/employee_api.dart';
 import 'package:warkop_ckb_mobile/features/employee/data/employee_read_repository.dart';
+import 'package:warkop_ckb_mobile/features/employee/data/employee_schedule_availability.dart';
 import 'package:warkop_ckb_mobile/features/employee/presentation/employee_read_providers.dart';
 
 void main() {
@@ -243,10 +244,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat presensi'), findsOneWidget);
-    expect(find.text('28/11/2026'), findsOneWidget);
-    expect(find.text('08:02'), findsOneWidget);
-    expect(find.text('16:04'), findsOneWidget);
-    expect(find.text('present'), findsNWidgets(2));
+    expect(find.text('Presensi'), findsNWidgets(2));
+    expect(find.text('28/11/2026'), findsNWidgets(2));
+    expect(find.text('08:02'), findsNWidgets(2));
+    expect(find.text('16:04'), findsNWidgets(2));
+    expect(find.text('Kemarin'), findsNWidgets(2));
+    expect(find.text('Hari ini'), findsOneWidget);
+    expect(find.text('Besok'), findsOneWidget);
+    expect(find.text('present'), findsNothing);
     expect(find.textContaining('Data tersimpan offline'), findsOneWidget);
     expect(find.text('Status hari ini'), findsOneWidget);
     final checkIn = tester.widget<OutlinedButton>(
@@ -337,7 +342,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.text('29/11/2026'));
+    await tester.ensureVisible(find.text('29/11/2026').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('29/11/2026').last);
     await tester.pump();
     await tester.pump();
 
@@ -407,8 +414,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat belum tersedia.'), findsOneWidget);
-    expect(find.text('Tanggal'), findsWidgets);
-    expect(find.text('Masuk'), findsWidgets);
+    expect(find.text('Tidak ada presensi hari ini'), findsOneWidget);
+    expect(find.text('Tanggal —'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('—'), findsWidgets);
     expect(find.byType(AppEmptyState), findsNothing);
     expect(find.text('Check-in'), findsNothing);
@@ -474,22 +482,218 @@ void main() {
 
     expect(
       find.textContaining('Tidak dapat terhubung ke server'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(attempts, 1);
-    await tester.ensureVisible(find.text('Coba lagi'));
+    await tester.ensureVisible(find.text('Coba lagi').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Coba lagi'));
+    await tester.tap(find.text('Coba lagi').first);
     await tester.pumpAndSettle();
     expect(attempts, 2);
     expect(find.text('Riwayat belum tersedia.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'shows previous attendance, today status, and tomorrow schedule in Presensi',
+    (tester) async {
+      final savedAt = DateTime(2026, 11, 29, 8, 5);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+            serverTimeProvider.overrideWith(_FixedNovemberServerTime.new),
+            employeeTodayScheduleReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const [],
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+            employeeTodayAttendanceReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const [],
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+            employeeTomorrowScheduleReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const EmployeeApiPage(
+                  data: [
+                    {
+                      'id': 99,
+                      'shift_name': 'Shift Besok',
+                      'schedule_date': '2026-11-30',
+                      'start_time': '09:00:00',
+                      'end_time': '17:00:00',
+                    },
+                  ],
+                  links: {},
+                  meta: {},
+                ),
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+            employeeAttendanceHistoryReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const EmployeeApiPage(
+                  data: [
+                    {
+                      'id': 2,
+                      'attendance_date': '2026-11-28',
+                      'clock_in': '2026-11-28T08:00:00+07:00',
+                      'status': 'present',
+                      'selfie_image_url': 'https://r2.example.test/list.webp',
+                    },
+                    {
+                      'id': 3,
+                      'attendance_date': '2026-11-27',
+                      'clock_in': '2026-11-27T08:00:00+07:00',
+                      'status': 'present',
+                    },
+                  ],
+                  links: {},
+                  meta: {},
+                ),
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: EmployeeAttendancePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Presensi section shows previous ('Kemarin'), today empty message, and tomorrow ('Besok').
+      expect(find.text('Kemarin'), findsNWidgets(2));
+      expect(find.text('2 hari lalu'), findsOneWidget);
+      expect(find.text('Tidak ada presensi hari ini'), findsOneWidget);
+      expect(find.text('Besok'), findsOneWidget);
+      expect(find.text('Shift Besok'), findsOneWidget);
+      expect(find.text('09:00 - 17:00'), findsOneWidget);
+      expect(find.text('present'), findsNothing);
+      // Photo preview must not render on the main list.
+      expect(find.byType(Image), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'allows check-in on second daily shift when first shift had check-in without checkout',
+    (tester) async {
+      final savedAt = DateTime(2026, 6, 3, 13, 30);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            employeeReadOwnerProvider.overrideWithValue('server-user-1'),
+            serverTimeProvider.overrideWith(_FixedAfternoonServerTime.new),
+            employeeTodayScheduleReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const [
+                  {
+                    'id': 10,
+                    'shift_name': 'Shift Pagi',
+                    'schedule_date': '2026-06-03',
+                    'start_time': '08:00:00',
+                    'end_time': '12:00:00',
+                  },
+                  {
+                    'id': 11,
+                    'shift_name': 'Shift Siang',
+                    'schedule_date': '2026-06-03',
+                    'start_time': '13:00:00',
+                    'end_time': '17:00:00',
+                  },
+                ],
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+            employeeTodayAttendanceReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const [
+                  {
+                    'id': 50,
+                    'attendance_date': '2026-06-03',
+                    'clock_in': '2026-06-03T08:05:00+07:00',
+                    'clock_out': null,
+                    'status': 'present',
+                  },
+                ],
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+            employeeAttendanceHistoryReadProvider.overrideWith(
+              (ref, owner) async => EmployeeReadResult(
+                data: const EmployeeApiPage(data: [], links: {}, meta: {}),
+                source: CachedGetSource.network,
+                cachedAt: savedAt,
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: EmployeeAttendancePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jadwal presensi saat ini'), findsOneWidget);
+      expect(find.text('Shift Siang'), findsOneWidget);
+      final checkIn = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Mulai Presensi Hari Ini'),
+      );
+      expect(checkIn.onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('disallows checkout of previous shift once next shift starts', () {
+    final availability = EmployeeScheduleAvailability.resolve(
+      const [
+        {
+          'id': 10,
+          'shift_name': 'Shift Pagi',
+          'schedule_date': '2026-06-03',
+          'start_time': '08:00:00',
+          'end_time': '12:00:00',
+        },
+        {
+          'id': 11,
+          'shift_name': 'Shift Siang',
+          'schedule_date': '2026-06-03',
+          'start_time': '13:00:00',
+          'end_time': '17:00:00',
+        },
+      ],
+      now: DateTime.utc(2026, 6, 3, 6, 30), // 13:30 WIB
+    );
+
+    const openShift1 = [
+      {
+        'id': 50,
+        'attendance_date': '2026-06-03',
+        'clock_in': '2026-06-03T08:05:00+07:00',
+        'clock_out': null,
+      },
+    ];
+
+    expect(availability.current?.id, 11);
+    expect(availability.hasAttendanceForCurrent(openShift1), isFalse);
+    expect(availability.hasOpenAttendanceForCurrent(openShift1), isFalse);
   });
 }
 
 class _FixedServerTime extends ServerTimeNotifier {
   @override
   DateTime? build() => DateTime.utc(2026, 6, 3, 3);
+}
+
+class _FixedAfternoonServerTime extends ServerTimeNotifier {
+  @override
+  DateTime? build() => DateTime.utc(2026, 6, 3, 6, 30); // 13:30 WIB
 }
 
 class _FixedNovemberServerTime extends ServerTimeNotifier {

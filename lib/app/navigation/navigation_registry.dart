@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../features/foundation_preview/presentation/foundation_preview_page.dart';
 import '../../features/foundation_preview/presentation/responsive_design_preview_page.dart';
+import '../../features/cashier/presentation/cashier_pos_page.dart';
 import '../../features/cashier/presentation/cashier_standby_page.dart';
+import '../../features/cashier/printer/printer_settings_page.dart';
 import '../../features/employee/attendance/presentation/employee_attendance_page.dart';
 import '../../features/employee/attendance/presentation/employee_attendance_check_in_page.dart';
 import '../../features/employee/home/presentation/employee_home_page.dart';
 import '../../features/employee/profile/presentation/employee_profile_page.dart';
 import '../../features/employee/schedule/presentation/employee_schedule_detail_page.dart';
+import '../../shared/icons/app_icons.dart';
 import '../workspace/workspace_entry_page.dart';
 import '../workspace/workspace_role.dart';
 import 'navigation_item.dart';
@@ -20,7 +22,8 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/home',
       label: 'Home',
-      icon: FontAwesomeIcons.house,
+      icon: AppIcons.navHome,
+      selectedIcon: AppIcons.navHomeActive,
       order: 0,
       workspace: WorkspaceRole.employee,
     ),
@@ -32,8 +35,8 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/attendance',
       label: 'Presensi',
-      icon: FontAwesomeIcons.clipboardCheck,
-      selectedIcon: FontAwesomeIcons.camera,
+      icon: AppIcons.navAttendance,
+      selectedIcon: AppIcons.navAttendanceActive,
       order: 1,
       workspace: WorkspaceRole.employee,
     ),
@@ -45,7 +48,8 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/profile',
       label: 'Profile',
-      icon: FontAwesomeIcons.user,
+      icon: AppIcons.navProfile,
+      selectedIcon: AppIcons.navProfileActive,
       order: 2,
       workspace: WorkspaceRole.employee,
     ),
@@ -57,7 +61,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/schedules/:scheduleId',
       label: 'Detail jadwal',
-      icon: FontAwesomeIcons.calendarDays,
+      icon: AppIcons.scheduleDetail,
       order: 3,
       workspace: WorkspaceRole.employee,
       isVisible: false,
@@ -70,7 +74,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/attendance/check-in',
       label: 'Check-in',
-      icon: FontAwesomeIcons.camera,
+      icon: AppIcons.checkIn,
       order: 4,
       workspace: WorkspaceRole.employee,
       isVisible: false,
@@ -83,7 +87,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/preview-detail',
       label: 'Detail preview',
-      icon: FontAwesomeIcons.fileLines,
+      icon: AppIcons.previewDetail,
       order: 3,
       workspace: WorkspaceRole.employee,
       isVisible: false,
@@ -97,7 +101,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/employee/responsive-preview',
       label: 'Preview responsive',
-      icon: FontAwesomeIcons.tabletScreenButton,
+      icon: AppIcons.responsivePreview,
       order: 4,
       workspace: WorkspaceRole.employee,
       isVisible: false,
@@ -111,7 +115,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/admin/home',
       label: 'Beranda Admin',
-      icon: FontAwesomeIcons.userGear,
+      icon: AppIcons.adminWorkspace,
       order: 0,
       workspace: WorkspaceRole.admin,
       isVisible: false,
@@ -124,7 +128,7 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/owner/home',
       label: 'Beranda Owner',
-      icon: FontAwesomeIcons.award,
+      icon: AppIcons.ownerWorkspace,
       order: 0,
       workspace: WorkspaceRole.owner,
       isVisible: false,
@@ -137,12 +141,38 @@ abstract final class NavigationRegistry {
     navigation: NavigationItem(
       location: '/cashier/standby',
       label: 'Rest / Standby',
-      icon: FontAwesomeIcons.cashRegister,
+      icon: AppIcons.cashierWorkspace,
       order: 0,
       workspace: WorkspaceRole.cashier,
       isVisible: false,
     ),
     pageBuilder: _cashierStandby,
+  );
+
+  static const cashierPos = WorkspaceRouteDefinition(
+    name: 'cashier-pos',
+    navigation: NavigationItem(
+      location: '/cashier/pos',
+      label: 'Kasir Aktif',
+      icon: AppIcons.receipt,
+      order: 1,
+      workspace: WorkspaceRole.cashier,
+      isVisible: false,
+    ),
+    pageBuilder: _cashierPos,
+  );
+
+  static const cashierPrinter = WorkspaceRouteDefinition(
+    name: 'cashier-printer',
+    navigation: NavigationItem(
+      location: '/cashier/printer',
+      label: 'Printer Struk',
+      icon: AppIcons.printer,
+      order: 2,
+      workspace: WorkspaceRole.cashier,
+      isVisible: false,
+    ),
+    pageBuilder: _cashierPrinter,
   );
 
   static const List<WorkspaceRouteDefinition> employeeRoutes = [
@@ -164,7 +194,11 @@ abstract final class NavigationRegistry {
   static List<WorkspaceRouteDefinition> routesFor(WorkspaceRole workspace) {
     return switch (workspace) {
       WorkspaceRole.employee => employeeRoutes,
-      WorkspaceRole.cashier => const [cashierStandby],
+      WorkspaceRole.cashier => const [
+        cashierStandby,
+        cashierPos,
+        cashierPrinter,
+      ],
       WorkspaceRole.admin => const [adminHome],
       WorkspaceRole.owner => const [ownerHome],
     };
@@ -213,4 +247,9 @@ abstract final class NavigationRegistry {
 
   static Widget _cashierStandby(BuildContext context) =>
       const CashierStandbyPage();
+
+  static Widget _cashierPos(BuildContext context) => const CashierPosPage();
+
+  static Widget _cashierPrinter(BuildContext context) =>
+      const PrinterSettingsPage();
 }

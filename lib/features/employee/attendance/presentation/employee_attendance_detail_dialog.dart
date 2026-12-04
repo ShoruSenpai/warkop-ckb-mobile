@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../../core/config/app_config_provider.dart';
 import '../../../../core/errors/app_exception.dart' as errors;
+import '../../../../shared/icons/app_icons.dart';
 import '../../../../shared/theme/app_radius.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_error_view.dart';
@@ -58,7 +60,7 @@ class EmployeeAttendanceDetailDialog extends ConsumerWidget {
                 ),
                 child: Center(
                   child: FaIcon(
-                    FontAwesomeIcons.clipboardCheck,
+                    AppIcons.clipboardCheck,
                     color: Theme.of(context).colorScheme.primary,
                     size: 21,
                   ),
@@ -126,32 +128,13 @@ class EmployeeAttendanceDetailDialog extends ConsumerWidget {
           ),
         ],
         if (item.selfieImageUrl != null) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            child: ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: AspectRatio(
-                aspectRatio: 9 / 16,
-                child: Image.network(
-                  item.selfieImageUrl!,
-                  fit: BoxFit.contain,
-                  cacheWidth: 720,
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : const Center(child: CircularProgressIndicator()),
-                  errorBuilder: (context, error, stackTrace) => const Center(
-                    child: Text('Foto presensi belum dapat dimuat.'),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          _AttendancePhotoPreview(imageUrl: item.selfieImageUrl!),
           const SizedBox(height: AppSpacing.x3),
         ],
         if (item.employeeFullName != null || item.employeeCode != null)
           EmployeeSectionCard(
             title: item.employeeFullName ?? 'Data pegawai',
-            icon: FontAwesomeIcons.user,
+            icon: AppIcons.navProfile,
             child: Wrap(
               spacing: AppSpacing.x4,
               runSpacing: AppSpacing.x3,
@@ -172,7 +155,7 @@ class EmployeeAttendanceDetailDialog extends ConsumerWidget {
         const SizedBox(height: AppSpacing.x2),
         EmployeeSectionCard(
           title: 'Data dari server',
-          icon: FontAwesomeIcons.clock,
+          icon: AppIcons.clock,
           child: Wrap(
             spacing: AppSpacing.x4,
             runSpacing: AppSpacing.x3,
@@ -252,5 +235,109 @@ class EmployeeAttendanceDetailDialog extends ConsumerWidget {
     final time = value.contains('T') ? value.split('T').last : value;
     final local = time.replaceAll(RegExp(r'[+-]\d{2}:?\d{2}$'), '');
     return local.length >= 5 ? '${local.substring(0, 5)} WIB' : value;
+  }
+}
+
+class _AttendancePhotoPreview extends ConsumerStatefulWidget {
+  const _AttendancePhotoPreview({required this.imageUrl});
+
+  final String imageUrl;
+
+  @override
+  ConsumerState<_AttendancePhotoPreview> createState() =>
+      _AttendancePhotoPreviewState();
+}
+
+class _AttendancePhotoPreviewState
+    extends ConsumerState<_AttendancePhotoPreview> {
+  int _reloadToken = 0;
+
+  String _resolveUrl() {
+    final raw = widget.imageUrl.trim();
+    final parsed = Uri.tryParse(raw);
+    if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) {
+      return raw;
+    }
+    try {
+      final base = Uri.tryParse(ref.read(appConfigProvider).apiBaseUrl);
+      if (base != null && base.hasScheme && base.host.isNotEmpty) {
+        return base.resolve(raw).toString();
+      }
+    } on Object {
+      // Fall back to raw URL if AppConfig is not available in test scope.
+    }
+    return raw;
+  }
+
+  String _describeImageError(Object error) {
+    if (error is NetworkImageLoadException) {
+      final code = error.statusCode;
+      if (code == 401 || code == 403) {
+        return 'Server menolak akses gambar (HTTP $code).';
+      }
+      if (code == 404) {
+        return 'File foto tidak ditemukan di server (HTTP 404).';
+      }
+      return 'Gagal mengunduh foto dari server (HTTP $code).';
+    }
+    final text = error.toString();
+    if (text.contains('No host specified')) {
+      return 'URL foto tidak lengkap (tanpa host).';
+    }
+    if (text.contains('HandshakeException') || text.contains('CERTIFICATE')) {
+      return 'Sertifikat SSL/HTTPS tidak valid.';
+    }
+    if (text.contains('SocketException') || text.contains('Failed host lookup')) {
+      return 'Gagal terhubung ke server foto. Periksa koneksi internet.';
+    }
+    return 'Foto presensi dari backend gagal dimuat. Periksa sambungan internet.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final resolvedUrl = _resolveUrl();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: ColoredBox(
+        color: colors.surfaceContainerHighest,
+        child: AspectRatio(
+          aspectRatio: 9 / 16,
+          child: Image.network(
+            resolvedUrl,
+            key: ValueKey('$resolvedUrl#$_reloadToken'),
+            fit: BoxFit.contain,
+            cacheWidth: 720,
+            loadingBuilder: (context, child, progress) => progress == null
+                ? child
+                : const Center(child: CircularProgressIndicator()),
+            errorBuilder: (context, error, stackTrace) => Padding(
+              padding: const EdgeInsets.all(AppSpacing.x4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FaIcon(AppIcons.warning, size: 28, color: colors.error),
+                  const SizedBox(height: AppSpacing.x2),
+                  Text(
+                    _describeImageError(error),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.x3),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _reloadToken++),
+                    icon: const FaIcon(AppIcons.imagePreview, size: 14),
+                    label: const Text('Muat ulang foto'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
